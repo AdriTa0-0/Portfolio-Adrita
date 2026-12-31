@@ -42,20 +42,24 @@ type ClawMark = {
 const between = (min: number, max: number) => min + Math.random() * (max - min);
 const CLAW_VISIBLE_MS = 3200;
 
+type MitzuPhase = "hidden" | "entering" | "active" | "exiting";
+
+const ENTER_RATIO = 0.56;
+const EXIT_RATIO = 0.64;
+
 /**
- * Mitzu is a calm corner companion: she rests and naps strictly on the left
- * or right edge (bottom or top), walks slowly across left↔right, climbs
- * straight upright up the side edge (no ladder), and clings upright sliding
- * back down leaving brief fading four-paw claw scratch marks.
- * Scrolling never pauses an in-progress walk.
+ * Mitzu is a calm corner companion gated strictly to "How I work" (#about) and below:
+ * she stays parked completely offscreen on the Hero, walks gently up to wait at the
+ * bottom edge once visitors scroll to "How I work", resumes all roaming/climbing/sliding
+ * behaviors below that point, and walks smoothly down out of view when scrolling back up.
  */
 export function Mitzu() {
   const reduce = useReducedMotion() ?? false;
   const { meow, meowProximity, pop } = useSound();
   const wrap = useRef<HTMLDivElement>(null);
   const perchRef = useRef<Perch>("bottom-left");
-  const pos = useRef<Point>({ x: 12, y: 520 });
-  const target = useRef<Point>({ x: 12, y: 520 });
+  const pos = useRef<Point>({ x: 12, y: 1200 });
+  const target = useRef<Point>({ x: 12, y: 1200 });
   const lastProximityMeow = useRef(0);
   const wasNear = useRef(false);
   const directHoverRef = useRef(false);
@@ -68,8 +72,11 @@ export function Mitzu() {
   const clawTimer = useRef<number[]>([]);
   const clawSeq = useRef(0);
   const resume = useRef<() => void>(() => {});
+  const syncGateRef = useRef<() => void>(() => {});
   const poseRef = useRef<Pose>("sit");
   const moveModeRef = useRef<MoveMode>("none");
+  const phaseRef = useRef<MitzuPhase>("hidden");
+  const gateOpenRef = useRef(false);
 
   const [pose, setPoseState] = useState<Pose>("sit");
   const [moveMode, setMoveModeState] = useState<MoveMode>("none");
@@ -80,57 +87,21 @@ export function Mitzu() {
   const [message, setMessage] = useState<string | null>(null);
   const [bubbleRight, setBubbleRight] = useState(false);
   const [bubbleBelow, setBubbleBelow] = useState(false);
-  const [active, setActive] = useState(false);
-  const activeRef = useRef(false);
+  const [phase, setPhaseState] = useState<MitzuPhase>("hidden");
 
-  useEffect(() => {
-    let aboutReached = false;
-    const aboutEl = document.getElementById("about");
-
-    const syncVisibility = () => {
-      const shouldShow = playOpenRef.current
-        ? true
-        : aboutEl
-          ? window.scrollY > 60 && aboutReached
-          : window.scrollY > 120;
-      if (activeRef.current !== shouldShow) {
-        activeRef.current = shouldShow;
-        setActive(shouldShow);
-      }
-    };
-
-    let observer: IntersectionObserver | null = null;
-    if (aboutEl && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(
-        (entries) => {
-          const entry = entries[0];
-          if (entry) {
-            aboutReached = entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight * 0.92;
-            syncVisibility();
-          }
-        },
-        { rootMargin: "0px 0px -8% 0px", threshold: 0 },
-      );
-      observer.observe(aboutEl);
-    }
-
-    const onScroll = () => {
-      if (!aboutEl && activeRef.current === (window.scrollY > 120)) return;
-      syncVisibility();
-    };
-
-    syncVisibility();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", syncVisibility);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", syncVisibility);
-    };
+  const setPhase = useCallback((next: MitzuPhase) => {
+    phaseRef.current = next;
+    setPhaseState(next);
   }, []);
+
+  const isVisible = phase !== "hidden";
+  const isInteractive = phase === "active";
 
   useEffect(() => {
     playOpenRef.current = playOpen;
+    if (!playOpen) {
+      syncGateRef.current();
+    }
   }, [playOpen]);
 
   const catSize = () => wrap.current?.offsetWidth ?? 64;
@@ -194,21 +165,181 @@ export function Mitzu() {
 
   useEffect(() => {
     const compact = () => window.innerWidth < 640;
+    const offscreenY = () => window.innerHeight + catSize() + 28;
+    const aboutEl = document.getElementById("about");
 
-    // Start calmly sitting on the bottom-left edge.
+    // Start parked completely offscreen below the viewport so she never appears on the Hero.
     perchRef.current = "bottom-left";
-    pos.current = perchPoint(perchRef.current, window.innerWidth, window.innerHeight, catSize());
+    const startX = perchPoint("bottom-left", window.innerWidth, window.innerHeight, catSize()).x;
+    pos.current = { x: startX, y: offscreenY() };
     place();
     updateBubbleAnchor();
+
+    let introStep = 0;
+    let scrollRaf = 0;
+
+    const clearClaws = () => {
+      for (const id of clawTimer.current) window.clearTimeout(id);
+      clawTimer.current = [];
+      setClawMarks([]);
+    };
 
     const schedule = (ms: number) => {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(decide, ms);
     };
 
-    let introStep = 0;
+    const isGateOpen = () => {
+      if (playOpenRef.current) return true;
+      if (!aboutEl) return window.scrollY > 420;
+      const top = aboutEl.getBoundingClientRect().top;
+      if (gateOpenRef.current) {
+        return window.scrollY > 80 && top <= window.innerHeight * EXIT_RATIO;
+      }
+      return window.scrollY > 80 && top <= window.innerHeight * ENTER_RATIO;
+    };
+
+    const enterFromBottom = () => {
+      const curPhase = phaseRef.current;
+      if (curPhase === "entering" || curPhase === "active") return;
+
+      cancelAnimationFrame(raf.current);
+      window.clearTimeout(timer.current);
+
+      const destPerch: Perch =
+        curPhase === "exiting" && perchSide(perchRef.current) === "right"
+          ? "bottom-right"
+          : "bottom-left";
+      const dest = perchPoint(destPerch, window.innerWidth, window.innerHeight, catSize());
+
+      if (curPhase === "hidden") {
+        perchRef.current = destPerch;
+        pos.current = { x: dest.x, y: offscreenY() };
+        place();
+      }
+
+      if (reduce) {
+        perchRef.current = destPerch;
+        pos.current = dest;
+        place();
+        setMoveMode("none");
+        setPose("sit");
+        setPhase("active");
+        updateBubbleAnchor();
+        return;
+      }
+
+      target.current = dest;
+      setPhase("entering");
+      setMoveMode("walk");
+      setFacingLeft(dest.x < pos.current.x);
+      setPose("walk");
+
+      const speed = compact() ? 120 : 155;
+      let last = performance.now();
+
+      const step = (now: number) => {
+        if (phaseRef.current !== "entering") return;
+        const delta = Math.min((now - last) / 1000, 0.12);
+        last = now;
+        const dx = target.current.x - pos.current.x;
+        const dy = target.current.y - pos.current.y;
+        const dist = Math.hypot(dx, dy);
+        const move = speed * delta;
+        if (dist <= move || dist < 1) {
+          perchRef.current = destPerch;
+          pos.current = target.current;
+          place();
+          setMoveMode("none");
+          setPose("sit");
+          setPhase("active");
+          updateBubbleAnchor();
+          // Wait gently at the bottom edge of "How I work" before starting her roaming loop.
+          schedule(2600);
+          return;
+        }
+        pos.current = {
+          x: pos.current.x + (dx / dist) * move,
+          y: pos.current.y + (dy / dist) * move,
+        };
+        place();
+        raf.current = requestAnimationFrame(step);
+      };
+
+      raf.current = requestAnimationFrame(step);
+    };
+
+    const exitDown = () => {
+      if (playOpenRef.current) return;
+      const curPhase = phaseRef.current;
+      if (curPhase === "hidden" || curPhase === "exiting") return;
+
+      cancelAnimationFrame(raf.current);
+      window.clearTimeout(timer.current);
+      window.clearTimeout(bubbleTimer.current);
+      window.clearTimeout(hidePromptTimer.current);
+      directHoverRef.current = false;
+      wasNear.current = false;
+      setShowPrompt(false);
+      setMessage(null);
+      clearClaws();
+
+      const exitY = offscreenY();
+      if (reduce) {
+        pos.current = { x: pos.current.x, y: exitY };
+        place();
+        setMoveMode("none");
+        setPose("sit");
+        setPhase("hidden");
+        return;
+      }
+
+      target.current = { x: pos.current.x, y: exitY };
+      setPhase("exiting");
+      setMoveMode("walk");
+      setFacingLeft(false);
+      setPose("walk");
+
+      const distance = Math.max(1, exitY - pos.current.y);
+      const speed = Math.max(compact() ? 220 : 280, distance * 1.45);
+      let last = performance.now();
+
+      const step = (now: number) => {
+        if (phaseRef.current !== "exiting") return;
+        const delta = Math.min((now - last) / 1000, 0.12);
+        last = now;
+        const dy = target.current.y - pos.current.y;
+        const move = speed * delta;
+        if (dy <= move || dy < 1) {
+          pos.current = { x: pos.current.x, y: target.current.y };
+          place();
+          setMoveMode("none");
+          setPose("sit");
+          setPhase("hidden");
+          return;
+        }
+        pos.current = { x: pos.current.x, y: pos.current.y + move };
+        place();
+        raf.current = requestAnimationFrame(step);
+      };
+
+      raf.current = requestAnimationFrame(step);
+    };
+
+    const syncZone = () => {
+      const nextOpen = isGateOpen();
+      gateOpenRef.current = nextOpen;
+      if (nextOpen) {
+        enterFromBottom();
+      } else {
+        exitDown();
+      }
+    };
+
+    syncGateRef.current = syncZone;
 
     const moveToPerch = (nextPerch: Perch, mode: Exclude<MoveMode, "none">) => {
+      if (phaseRef.current !== "active" || !gateOpenRef.current) return;
       const dest = perchPoint(nextPerch, window.innerWidth, window.innerHeight, catSize());
       const startY = pos.current.y;
       const side = perchSide(nextPerch);
@@ -238,8 +369,9 @@ export function Mitzu() {
       let last = performance.now();
 
       const step = (now: number) => {
+        if (phaseRef.current !== "active") return;
         // Only pause when directly hovering Mitzu or when the playroom modal is open;
-        // scrolling the page never interrupts her walk.
+        // scrolling within the portfolio body never interrupts her walk.
         if (directHoverRef.current || playOpenRef.current) {
           cancelAnimationFrame(raf.current);
           setMoveMode("none");
@@ -283,7 +415,8 @@ export function Mitzu() {
 
     function decide() {
       if (
-        !activeRef.current ||
+        phaseRef.current !== "active" ||
+        !gateOpenRef.current ||
         document.hidden ||
         poseRef.current === "happy" ||
         directHoverRef.current ||
@@ -330,10 +463,16 @@ export function Mitzu() {
 
     const onScroll = () => {
       scrollingUntilRef.current = performance.now() + 360;
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        syncZone();
+      });
     };
 
     const onPointer = (event: PointerEvent) => {
-      if (!activeRef.current || event.pointerType !== "mouse" || playOpenRef.current) return;
+      if (phaseRef.current !== "active" || event.pointerType !== "mouse" || playOpenRef.current)
+        return;
       // Ignore passive proximity hits during scrolling so Mitzu keeps walking smoothly.
       if (performance.now() < scrollingUntilRef.current) return;
       const half = (wrap.current ? catSize() : 64) / 2;
@@ -363,13 +502,21 @@ export function Mitzu() {
 
     const onResize = () => {
       const dest = perchPoint(perchRef.current, window.innerWidth, window.innerHeight, catSize());
-      if (moveModeRef.current === "none") {
+      if (phaseRef.current === "hidden") {
+        pos.current = { x: dest.x, y: offscreenY() };
+        place();
+      } else if (phaseRef.current === "exiting") {
+        target.current = { x: pos.current.x, y: offscreenY() };
+      } else if (phaseRef.current === "entering") {
+        target.current = dest;
+      } else if (moveModeRef.current === "none") {
         pos.current = dest;
         place();
       } else {
         target.current = dest;
       }
       updateBubbleAnchor();
+      syncZone();
     };
 
     window.addEventListener("resize", onResize);
@@ -377,8 +524,8 @@ export function Mitzu() {
     if (!reduce) {
       resume.current = () => schedule(between(2200, 3800));
       window.addEventListener("pointermove", onPointer, { passive: true });
-      schedule(1400);
     }
+    syncZone();
 
     return () => {
       window.removeEventListener("resize", onResize);
@@ -387,9 +534,9 @@ export function Mitzu() {
       window.clearTimeout(timer.current);
       window.clearTimeout(bubbleTimer.current);
       window.clearTimeout(hidePromptTimer.current);
-      for (const id of clawTimer.current) window.clearTimeout(id);
-      clawTimer.current = [];
+      clearClaws();
       cancelAnimationFrame(raf.current);
+      cancelAnimationFrame(scrollRaf);
     };
   }, [
     meowProximity,
@@ -399,12 +546,14 @@ export function Mitzu() {
     say,
     scheduleHidePrompt,
     setMoveMode,
+    setPhase,
     setPose,
     spawnClawMark,
     updateBubbleAnchor,
   ]);
 
   const react = () => {
+    if (phaseRef.current !== "active") return;
     cancelAnimationFrame(raf.current);
     window.clearTimeout(timer.current);
     setMoveMode("none");
@@ -414,6 +563,7 @@ export function Mitzu() {
     const text = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
     say(text ?? "meow!", 2600);
     timer.current = window.setTimeout(() => {
+      if (phaseRef.current !== "active") return;
       setPose("sit");
       resume.current();
     }, 1500);
@@ -451,7 +601,7 @@ export function Mitzu() {
   return (
     <>
       {/* Fading twin-paw claw scratch trails aligned directly inside Mitzu's raised paws with light paper-tear curl */}
-      {active &&
+      {isInteractive &&
         clawMarks.map((mark) => (
         <svg
           key={mark.id}
@@ -560,13 +710,13 @@ export function Mitzu() {
       <div
         ref={wrap}
         onPointerEnter={() => {
-          if (activeRef.current) revealPrompt(true);
+          if (phaseRef.current === "active") revealPrompt(true);
         }}
         onPointerLeave={() => scheduleHidePrompt(420)}
-        aria-hidden={!active}
+        aria-hidden={!isVisible}
         className={cn(
-          "pointer-events-none fixed left-0 top-0 z-30 w-12 transition-opacity duration-300 will-change-transform sm:w-16",
-          active ? "opacity-100" : "opacity-0",
+          "pointer-events-none fixed left-0 top-0 z-30 w-12 transition-opacity duration-200 will-change-transform sm:w-16",
+          isVisible ? "visible opacity-100" : "invisible opacity-0",
         )}
       >
         {/* Interactive speech bubble with "Play with Mitzu" button on proximity/hover */}
@@ -576,7 +726,7 @@ export function Mitzu() {
             "absolute w-max max-w-[13.5rem] rounded-2xl border border-border bg-card px-3 py-2 text-sm text-ink shadow-soft transition-all duration-200",
             bubbleBelow ? "top-full mt-2" : "bottom-full mb-2",
             bubbleRight ? "right-0" : "left-0",
-            active && bubbleVisible
+            isInteractive && bubbleVisible
               ? "pointer-events-auto translate-y-0 opacity-100"
               : "pointer-events-none translate-y-1 opacity-0",
           )}
@@ -598,17 +748,17 @@ export function Mitzu() {
 
         <button
           type="button"
-          tabIndex={active ? 0 : -1}
+          tabIndex={isInteractive ? 0 : -1}
           onClick={react}
           onFocus={() => {
-            if (activeRef.current) revealPrompt(true);
+            if (phaseRef.current === "active") revealPrompt(true);
           }}
           onBlur={() => scheduleHidePrompt(300)}
           aria-label="Mitzu the cat. Press to pet her, or hover to play."
           data-pose={isClimbing ? "climb" : isSliding ? "slide" : pose}
           className={cn(
             "relative block aspect-square w-full rounded-xl",
-            active ? "pointer-events-auto cursor-pointer" : "pointer-events-none",
+            isInteractive ? "pointer-events-auto cursor-pointer" : "pointer-events-none",
           )}
         >
           <span className={cn("absolute inset-0 block transition-transform duration-200", orientClass)}>
