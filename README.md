@@ -20,7 +20,8 @@ I'm an undergraduate Computer Science student at Asian University for Women (AUW
 ## Explore the Portfolio
 
 Sections that you'll find :
-#### **About** A short introduction, presented as a code snippet 
+**About**: 
+A short introduction, presented as a code snippet 
 #### **Experience** Teaching and student assistant roles, leadership and communities 
 #### **Skills & Certificates** Technical tools and an interactive bookshelf of courses 
 #### **Achievements** Competition results with their certificates 
