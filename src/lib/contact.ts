@@ -1,8 +1,17 @@
 import { z } from "zod";
 
+export const INVALID_EMAIL_MESSAGE =
+  "This email address doesn't seem to exist. Please check it.";
+
 // Shared by the mailbox form and the server, so both enforce the same rules.
 export const contactSchema = z.object({
   requestId: z.string().uuid(),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Please enter your name (at least 2 characters).")
+    .max(80, "Name must be 80 characters or fewer.")
+    .refine((value) => !/[\r\n]/.test(value), "Name must be a single line."),
   fromEmail: z
     .string()
     .trim()
@@ -27,7 +36,12 @@ export const contactSchema = z.object({
 export type ContactInput = z.infer<typeof contactSchema>;
 
 /** What the visitor is told. "sent" only ever means the email service accepted it. */
-export type ContactStatus = "sent" | "stored_not_sent" | "send_failed" | "error";
+export type ContactStatus =
+  | "sent"
+  | "stored_not_sent"
+  | "send_failed"
+  | "error"
+  | "invalid_email";
 export type ContactResult = { status: ContactStatus };
 
 export type StoredDeliveryStatus = "stored" | "sent" | "not_configured" | "failed";
@@ -41,7 +55,17 @@ export function repeatAction(stored: string): "report_sent" | "retry_send" {
   return stored === "sent" ? "report_sent" : "retry_send";
 }
 
-export type FieldErrors = Partial<Record<"fromEmail" | "subject" | "message", string>>;
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+export type FieldErrorKey = "name" | "fromEmail" | "subject" | "message";
+export type FieldErrors = Partial<Record<FieldErrorKey, string>>;
 
 export function fieldErrors(input: unknown): FieldErrors {
   const parsed = contactSchema.safeParse(input);
@@ -49,7 +73,10 @@ export function fieldErrors(input: unknown): FieldErrors {
   const errors: FieldErrors = {};
   for (const issue of parsed.error.issues) {
     const key = issue.path[0];
-    if ((key === "fromEmail" || key === "subject" || key === "message") && !errors[key]) {
+    if (
+      (key === "name" || key === "fromEmail" || key === "subject" || key === "message") &&
+      !errors[key]
+    ) {
       errors[key] = issue.message;
     }
   }

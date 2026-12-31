@@ -1,8 +1,15 @@
 import { useReducedMotion } from "framer-motion";
-import { ArrowUp, Heart, LogOut, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { ArrowUp, Fish, Heart, LogOut, Sparkles } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import happyUrl from "@/assets/mitzu-happy.webp";
 import lookUrl from "@/assets/mitzu-look.webp";
+import petUrl from "@/assets/mitzu-pet.png";
 import sitUrl from "@/assets/mitzu-sit.webp";
 import walk1Url from "@/assets/mitzu-walk1.webp";
 import walk2Url from "@/assets/mitzu-walk2.webp";
@@ -13,11 +20,29 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  bestScoreFrom,
+  computeFlickVelocity,
+  easedChaseVelocity,
+  readBestScore,
+  saveBestScore,
+  shadowMetrics,
+  squashStretchForPhase,
+  type DragSample,
+  type SquashPhase,
+} from "@/lib/mitzu";
 import { cn } from "@/lib/utils";
 import { useSound } from "./providers";
 
-type RoomPose = "sit" | "look" | "walk" | "happy";
-type RoomMode = "rest" | "fetching" | "jumping" | "spinning";
+type RoomPose = "sit" | "look" | "walk" | "happy" | "pet";
+type RoomMode = "rest" | "fetching" | "treating" | "crouching" | "jumping" | "petting" | "dragging";
+
+type FloatingHeart = {
+  id: number;
+  x: number;
+  y: number;
+  size: "sm" | "md";
+};
 
 const BALL_R = 18;
 const CAT_SIZE = 96;
@@ -25,8 +50,15 @@ const GRAVITY = 1280;
 const BOUNCE = 0.68;
 const WALL_BOUNCE = 0.76;
 const FLOOR_PAD = 18;
+const CROUCH_MS = 125;
 
 const CATCH_LINES = ["caught it! ♡", "got the ball!", "yay! resting now", "meow! fun!"];
+const TREAT_LINES = ["nom nom! yummy fish ♡", "best treat ever!", "munch munch… purrr ♡"];
+const STROKE_LINES = [
+  "purrr… Mitzu loves gentle pets ♡",
+  "eyes closed, happy purrs ♡",
+  "so cozy… keep going ♡",
+];
 
 export function PlayWithMitzuDialog({
   open,
@@ -36,26 +68,69 @@ export function PlayWithMitzuDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const reduce = useReducedMotion() ?? false;
-  const { meow, pop, bounce } = useSound();
+  const { meow, purr, pop, bounce } = useSound();
 
   const stageRef = useRef<HTMLDivElement>(null);
   const ballElRef = useRef<HTMLDivElement>(null);
   const catElRef = useRef<HTMLButtonElement>(null);
+  const catSquashRef = useRef<HTMLSpanElement>(null);
+  const shadowElRef = useRef<HTMLDivElement>(null);
 
   const stageSize = useRef({ w: 540, h: 290 });
   const ball = useRef({ x: 340, y: 120, vx: 0, vy: 0, rot: 0, visible: false, activeMs: 0 });
-  const cat = useRef({ x: 270, y: 0, vy: 0, facingLeft: false });
+  const treat = useRef({ x: 380, visible: false });
+  const cat = useRef({ x: 270, y: 0, vx: 0, vy: 0, facingLeft: false });
+  const squash = useRef<{ sx: number; sy: number; phase: SquashPhase; landMs: number }>({
+    sx: 1,
+    sy: 1,
+    phase: "neutral",
+    landMs: 0,
+  });
+
+  const dragRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    samples: DragSample[];
+  }>({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    samples: [],
+  });
+
+  const strokeRef = useRef({
+    lastX: null as number | null,
+    lastY: null as number | null,
+    accumulated: 0,
+    lastHeartMs: 0,
+    lastPurrMs: 0,
+  });
+
   const modeRef = useRef<RoomMode>("rest");
   const timerRef = useRef(0);
+  const crouchTimerRef = useRef(0);
+  const heartTimersRef = useRef<number[]>([]);
+  const heartSeqRef = useRef(0);
   const rafRef = useRef(0);
+  const bestRef = useRef(0);
 
   const [pose, setPose] = useState<RoomPose>("sit");
   const [facingLeft, setFacingLeft] = useState(false);
   const [ballVisible, setBallVisible] = useState(false);
-  const [spinning, setSpinning] = useState(false);
+  const [treatPos, setTreatPos] = useState<{ x: number; visible: boolean }>({
+    x: 380,
+    visible: false,
+  });
+  const [petting, setPetting] = useState(false);
   const [catches, setCatches] = useState(0);
-  const [mood, setMood] = useState<string>("Mitzu is resting. Pick an action to play!");
-  const [heartKey, setHeartKey] = useState(0);
+  const [bestScore, setBestScore] = useState(0);
+  const [mood, setMood] = useState<string>(
+    "Drag & flick the ball, stroke Mitzu, or pick an action!",
+  );
+  const [hearts, setHearts] = useState<FloatingHeart[]>([]);
 
   const poseRef = useRef<RoomPose>("sit");
   const setPoseSafe = useCallback((next: RoomPose) => {
@@ -65,23 +140,72 @@ export function PlayWithMitzuDialog({
     }
   }, []);
 
-  const clearActionTimer = useCallback(() => {
+  const clearTimers = useCallback(() => {
     if (timerRef.current) {
       window.clearTimeout(timerRef.current);
       timerRef.current = 0;
     }
+    if (crouchTimerRef.current) {
+      window.clearTimeout(crouchTimerRef.current);
+      crouchTimerRef.current = 0;
+    }
+  }, []);
+
+  const spawnHearts = useCallback((count = 1) => {
+    const nowItems: FloatingHeart[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const id = ++heartSeqRef.current;
+      nowItems.push({
+        id,
+        x: 24 + Math.random() * 48,
+        y: -4 - i * 8,
+        size: i % 2 === 0 ? "md" : "sm",
+      });
+      const tid = window.setTimeout(() => {
+        setHearts((prev) => prev.filter((item) => item.id !== id));
+      }, 980);
+      heartTimersRef.current.push(tid);
+    }
+    setHearts((prev) => [...prev.slice(-4), ...nowItems]);
+  }, []);
+
+  const triggerPurrThrottled = useCallback(() => {
+    const now = performance.now();
+    if (now - strokeRef.current.lastPurrMs > 720) {
+      strokeRef.current.lastPurrMs = now;
+      purr();
+    }
+  }, [purr]);
+
+  const recordCatch = useCallback(() => {
+    setCatches((prev) => {
+      const next = prev + 1;
+      const nextBest = bestScoreFrom(next, bestRef.current);
+      if (nextBest > bestRef.current) {
+        bestRef.current = nextBest;
+        setBestScore(nextBest);
+        saveBestScore(nextBest);
+      }
+      return next;
+    });
   }, []);
 
   const enterRest = useCallback(
     (delayMs = 0) => {
-      clearActionTimer();
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = 0;
+      }
       const apply = () => {
         modeRef.current = "rest";
+        cat.current.vx = 0;
         ball.current.visible = false;
+        treat.current.visible = false;
         setBallVisible(false);
-        setSpinning(false);
+        setTreatPos((prev) => ({ ...prev, visible: false }));
+        setPetting(false);
         setPoseSafe("sit");
-        setMood("Mitzu is resting. Pick an action to play!");
+        setMood("Drag & flick the ball, stroke Mitzu, or pick an action!");
       };
       if (delayMs > 0) {
         timerRef.current = window.setTimeout(apply, delayMs);
@@ -89,13 +213,15 @@ export function PlayWithMitzuDialog({
         apply();
       }
     },
-    [clearActionTimer, setPoseSafe],
+    [setPoseSafe],
   );
 
   const renderPositions = useCallback(() => {
     const b = ball.current;
     const c = cat.current;
+    const sq = squash.current;
     const floorY = stageSize.current.h - FLOOR_PAD;
+
     if (ballElRef.current) {
       ballElRef.current.style.transform = `translate3d(${b.x - BALL_R}px, ${b.y - BALL_R}px, 0) rotate(${b.rot}deg)`;
     }
@@ -103,74 +229,208 @@ export function PlayWithMitzuDialog({
       const catTop = floorY - CAT_SIZE + c.y;
       catElRef.current.style.transform = `translate3d(${c.x - CAT_SIZE / 2}px, ${catTop}px, 0)`;
     }
-  }, []);
+    if (catSquashRef.current) {
+      catSquashRef.current.style.transform = reduce
+        ? "none"
+        : `scale(${sq.sx.toFixed(3)}, ${sq.sy.toFixed(3)})`;
+    }
+    if (shadowElRef.current) {
+      const sm = shadowMetrics(c.y);
+      const sx = reduce ? 1 : sm.scale * (1 + (sq.sx - 1) * 0.4);
+      shadowElRef.current.style.transform = `translate3d(${c.x - 32}px, ${floorY - 6}px, 0) scaleX(${sx.toFixed(3)})`;
+      shadowElRef.current.style.opacity = String(reduce ? 0.24 : sm.opacity);
+    }
+  }, [reduce]);
 
-  const throwBall = useCallback(
-    (targetX?: number, targetY?: number) => {
-      clearActionTimer();
+  const launchBallWithVelocity = useCallback(
+    (startX: number, startY: number, vx: number, vy: number) => {
+      clearTimers();
+      treat.current.visible = false;
+      setTreatPos((prev) => ({ ...prev, visible: false }));
       const { w, h } = stageSize.current;
-      const c = cat.current;
-      const startLeft = c.x > w / 2;
-      const bx = targetX ?? (startLeft ? Math.max(BALL_R + 28, w * 0.16) : Math.min(w - BALL_R - 28, w * 0.84));
-      const by = targetY ?? Math.max(BALL_R + 26, h * 0.28);
+      const clampedX = Math.min(Math.max(startX, BALL_R + 4), w - BALL_R - 4);
+      const clampedY = Math.min(Math.max(startY, BALL_R + 4), h - FLOOR_PAD - BALL_R);
 
-      // Toss the ball across the stage away from Mitzu so she sprints to catch it.
       ball.current = {
-        x: c.x,
-        y: Math.max(BALL_R + 24, h - FLOOR_PAD - CAT_SIZE * 0.65),
-        vx: (bx - c.x) * 1.45,
-        vy: Math.min(-340, (by - (h - FLOOR_PAD)) * 2.1),
+        x: clampedX,
+        y: clampedY,
+        vx,
+        vy,
         rot: 0,
         visible: true,
         activeMs: 0,
       };
       setBallVisible(true);
-      setSpinning(false);
+      setPetting(false);
       modeRef.current = "fetching";
       setPoseSafe("look");
       setMood("Mitzu is chasing the ball…");
       pop();
       renderPositions();
     },
-    [clearActionTimer, pop, renderPositions, setPoseSafe],
+    [clearTimers, pop, renderPositions, setPoseSafe],
   );
 
-  const triggerJump = useCallback(() => {
-    clearActionTimer();
+  const throwBall = useCallback(
+    (targetX?: number, targetY?: number) => {
+      const { w, h } = stageSize.current;
+      const c = cat.current;
+      const startLeft = c.x > w / 2;
+      const bx =
+        targetX ??
+        (startLeft ? Math.max(BALL_R + 28, w * 0.16) : Math.min(w - BALL_R - 28, w * 0.84));
+      const by = targetY ?? Math.max(BALL_R + 26, h * 0.28);
+
+      launchBallWithVelocity(
+        c.x,
+        Math.max(BALL_R + 24, h - FLOOR_PAD - CAT_SIZE * 0.65),
+        (bx - c.x) * 1.45,
+        Math.min(-340, (by - (h - FLOOR_PAD)) * 2.1),
+      );
+    },
+    [launchBallWithVelocity],
+  );
+
+  const dropTreat = useCallback(() => {
+    clearTimers();
     ball.current.visible = false;
     setBallVisible(false);
-    setSpinning(false);
-    modeRef.current = "jumping";
-    cat.current.vy = reduce ? 0 : -390;
-    setPoseSafe("happy");
-    setHeartKey((k) => k + 1);
-    setMood("Up she goes! 🐾");
+    setPetting(false);
+    const { w } = stageSize.current;
+    const goLeft = cat.current.x > w / 2;
+    const tx = goLeft ? Math.max(54, w * 0.2) : Math.min(w - 54, w * 0.8);
+    treat.current = { x: tx, visible: true };
+    setTreatPos({ x: tx, visible: true });
+    modeRef.current = "treating";
+    setPoseSafe("look");
+    setMood("Ooh, a fish treat! Here she comes…");
     pop();
-    enterRest(reduce ? 450 : 900);
-  }, [clearActionTimer, enterRest, pop, reduce, setPoseSafe]);
+  }, [clearTimers, pop, setPoseSafe]);
+
+  const triggerJump = useCallback(() => {
+    clearTimers();
+    ball.current.visible = false;
+    treat.current.visible = false;
+    setBallVisible(false);
+    setTreatPos((prev) => ({ ...prev, visible: false }));
+    setPetting(false);
+    cat.current.vx = 0;
+
+    if (reduce) {
+      modeRef.current = "jumping";
+      setPoseSafe("happy");
+      spawnHearts(1);
+      setMood("Up she goes! 🐾");
+      pop();
+      enterRest(520);
+      return;
+    }
+
+    // Distinct crouch anticipation -> tall takeoff stretch -> high arc -> landing squash.
+    modeRef.current = "crouching";
+    squash.current.phase = "crouch";
+    setPoseSafe("look");
+    setMood("Ready… big jump! 🐾");
+    crouchTimerRef.current = window.setTimeout(() => {
+      crouchTimerRef.current = 0;
+      modeRef.current = "jumping";
+      cat.current.vy = -465;
+      squash.current.phase = "airborne";
+      setPoseSafe("happy");
+      spawnHearts(1);
+      setMood("Up she goes! 🐾");
+      pop();
+      enterRest(960);
+    }, CROUCH_MS);
+  }, [clearTimers, enterRest, pop, reduce, setPoseSafe, spawnHearts]);
 
   const triggerPet = useCallback(() => {
-    clearActionTimer();
+    clearTimers();
     ball.current.visible = false;
+    treat.current.visible = false;
     setBallVisible(false);
-    modeRef.current = "spinning";
-    setPoseSafe("happy");
-    setSpinning(false);
-    // Re-trigger the CSS 360° turn cleanly on consecutive pets.
-    window.requestAnimationFrame(() => setSpinning(true));
-    if (cat.current.y >= -2 && !reduce) cat.current.vy = -170;
-    setHeartKey((k) => k + 1);
-    meow();
-    setMood("purrr! ♡ turning around happily");
-    enterRest(1150);
-  }, [clearActionTimer, enterRest, meow, reduce, setPoseSafe]);
+    setTreatPos((prev) => ({ ...prev, visible: false }));
+    // Keep Mitzu peacefully grounded for Pet — completely distinct from Jump!
+    cat.current.vx = 0;
+    cat.current.vy = 0;
+    cat.current.y = 0;
+    squash.current.phase = "neutral";
+    modeRef.current = "petting";
+    setPoseSafe("pet");
+    setPetting(false);
+    window.requestAnimationFrame(() => setPetting(true));
+    spawnHearts(3);
+    triggerPurrThrottled();
+    setMood("purrr… eyes closed, loving the pets ♡");
+    enterRest(1450);
+  }, [clearTimers, enterRest, setPoseSafe, spawnHearts, triggerPurrThrottled]);
+
+  const handleStrokeMove = useCallback(
+    (clientX: number, clientY: number) => {
+      // Do not interrupt active dragging of the ball.
+      if (dragRef.current.active) return;
+      const s = strokeRef.current;
+      if (s.lastX !== null && s.lastY !== null) {
+        s.accumulated += Math.hypot(clientX - s.lastX, clientY - s.lastY);
+      }
+      s.lastX = clientX;
+      s.lastY = clientY;
+
+      if (s.accumulated < 18) return;
+      s.accumulated = 0;
+
+      if (modeRef.current === "fetching" || modeRef.current === "treating") return;
+
+      clearTimers();
+      cat.current.vx = 0;
+      cat.current.vy = 0;
+      cat.current.y = 0;
+      squash.current.phase = "neutral";
+      modeRef.current = "petting";
+      setPoseSafe("pet");
+      setPetting(true);
+      triggerPurrThrottled();
+
+      const now = performance.now();
+      if (now - s.lastHeartMs > 280) {
+        s.lastHeartMs = now;
+        spawnHearts(1);
+        setMood(
+          STROKE_LINES[Math.floor(Math.random() * STROKE_LINES.length)] ??
+            "purrr… Mitzu loves gentle pets ♡",
+        );
+      }
+
+      timerRef.current = window.setTimeout(() => {
+        if (modeRef.current === "rest" || modeRef.current === "petting") {
+          modeRef.current = "rest";
+          setPetting(false);
+          setPoseSafe("sit");
+          setMood("Drag & flick the ball, stroke Mitzu, or pick an action!");
+        }
+      }, 1250);
+    },
+    [clearTimers, setPoseSafe, spawnHearts, triggerPurrThrottled],
+  );
+
+  const resetStroke = useCallback(() => {
+    strokeRef.current.lastX = null;
+    strokeRef.current.lastY = null;
+    strokeRef.current.accumulated = 0;
+  }, []);
 
   useEffect(() => {
     if (!open) {
       cancelAnimationFrame(rafRef.current);
-      clearActionTimer();
+      clearTimers();
+      for (const id of heartTimersRef.current) window.clearTimeout(id);
+      heartTimersRef.current = [];
       return;
     }
+
+    const savedBest = readBestScore();
+    bestRef.current = savedBest;
+    setBestScore(savedBest);
 
     const stage = stageRef.current;
     const measure = () => {
@@ -183,15 +443,20 @@ export function PlayWithMitzuDialog({
     measure();
 
     const { w } = stageSize.current;
-    cat.current = { x: w / 2, y: 0, vy: 0, facingLeft: false };
+    cat.current = { x: w / 2, y: 0, vx: 0, vy: 0, facingLeft: false };
+    squash.current = { sx: 1, sy: 1, phase: "neutral", landMs: 0 };
     ball.current.visible = false;
+    treat.current.visible = false;
+    dragRef.current.active = false;
     modeRef.current = "rest";
     setBallVisible(false);
-    setSpinning(false);
+    setTreatPos({ x: w * 0.8, visible: false });
+    setPetting(false);
     setCatches(0);
+    setHearts([]);
     setFacingLeft(false);
     setPoseSafe("sit");
-    setMood("Mitzu is resting. Pick an action to play!");
+    setMood("Drag & flick the ball, stroke Mitzu, or pick an action!");
     renderPositions();
 
     const ro = new ResizeObserver(() => {
@@ -213,18 +478,38 @@ export function PlayWithMitzuDialog({
       const floorY = sh - FLOOR_PAD;
       const b = ball.current;
       const c = cat.current;
+      const sq = squash.current;
 
-      // Vertical jump/hop gravity
+      // Vertical jump/hop gravity + landing squash detection
       if (c.y < 0 || c.vy < 0) {
         c.vy += GRAVITY * 0.95 * dt;
         c.y += c.vy * dt;
+        sq.phase = "airborne";
         if (c.y >= 0) {
           c.y = 0;
           c.vy = 0;
+          if (!reduce) {
+            sq.phase = "land";
+            sq.landMs = 150;
+          } else {
+            sq.phase = "neutral";
+          }
+        }
+      } else if (sq.phase === "land") {
+        sq.landMs -= dt * 1000;
+        if (sq.landMs <= 0) {
+          sq.phase = "neutral";
         }
       }
 
-      // Single-shot fetch physics: ball arcs & bounces, Mitzu runs to catch it, then ball disappears.
+      // Smoothly blend squash & stretch scale toward phase target.
+      const targetScale = squashStretchForPhase(sq.phase, c.vy);
+      const scaleRate = sq.phase === "crouch" || sq.phase === "land" ? 20 : 12;
+      const sAlpha = Math.min(1, dt * scaleRate);
+      sq.sx += (targetScale.scaleX - sq.sx) * sAlpha;
+      sq.sy += (targetScale.scaleY - sq.sy) * sAlpha;
+
+      // Single-shot fetch physics with eased in/out chase velocity.
       if (modeRef.current === "fetching" && b.visible) {
         b.activeMs += dt * 1000;
         b.vy += GRAVITY * dt;
@@ -259,37 +544,81 @@ export function PlayWithMitzuDialog({
           b.vx *= Math.pow(0.95, dt * 60);
         }
 
-        // Wait briefly (~320ms) after launch so Mitzu visibly sprints after it.
         const targetX = Math.min(Math.max(b.x, CAT_SIZE / 2 + 8), sw - CAT_SIZE / 2 - 8);
         const dx = targetX - c.x;
-        const chaseSpeed = 290;
 
-        if (b.activeMs > 260) {
-          if (Math.abs(dx) > 22) {
-            c.x += Math.sign(dx) * Math.min(Math.abs(dx), chaseSpeed * dt);
-            const left = dx < 0;
+        if (b.activeMs > 180) {
+          c.vx = easedChaseVelocity(c.vx, dx, 340, dt, 120);
+          c.x += c.vx * dt;
+          c.x = Math.min(Math.max(c.x, CAT_SIZE / 2 + 8), sw - CAT_SIZE / 2 - 8);
+
+          if (Math.abs(c.vx) > 20) {
+            const left = c.vx < 0;
             if (c.facingLeft !== left) {
               c.facingLeft = left;
               setFacingLeft(left);
             }
             setPoseSafe("walk");
+          } else if (Math.abs(dx) <= 22) {
+            setPoseSafe("look");
           }
 
-          const ballLowEnough = floorY - (b.y + BALL_R) < 90;
-          const caught = Math.abs(b.x - c.x) < 42 && ballLowEnough && b.activeMs > 580;
+          const ballLowEnough = floorY - (b.y + BALL_R) < 92;
+          const caught = Math.abs(b.x - c.x) < 42 && ballLowEnough && b.activeMs > 480;
           if (caught || b.activeMs > 4200) {
             b.visible = false;
+            c.vx = 0;
             setBallVisible(false);
-            if (c.y >= -2 && !reduce) c.vy = -210;
+            if (c.y >= -2 && !reduce) {
+              c.vy = -215;
+              sq.phase = "airborne";
+            }
             modeRef.current = "rest";
             setPoseSafe("happy");
-            setCatches((n) => n + 1);
-            setHeartKey((k) => k + 1);
+            recordCatch();
+            spawnHearts(1);
             meow();
-            const line = CATCH_LINES[Math.floor(Math.random() * CATCH_LINES.length)] ?? "caught it! ♡";
+            const line =
+              CATCH_LINES[Math.floor(Math.random() * CATCH_LINES.length)] ?? "caught it! ♡";
             setMood(line);
             enterRest(950);
           }
+        }
+      }
+
+      // Eased sprint to eat the fish treat.
+      if (modeRef.current === "treating" && treat.current.visible) {
+        const dx = treat.current.x - c.x;
+        c.vx = easedChaseVelocity(c.vx, dx, 300, dt, 105);
+        c.x += c.vx * dt;
+        c.x = Math.min(Math.max(c.x, CAT_SIZE / 2 + 8), sw - CAT_SIZE / 2 - 8);
+
+        if (Math.abs(c.vx) > 16) {
+          const left = c.vx < 0;
+          if (c.facingLeft !== left) {
+            c.facingLeft = left;
+            setFacingLeft(left);
+          }
+          setPoseSafe("walk");
+        }
+
+        if (Math.abs(dx) < 28) {
+          treat.current.visible = false;
+          c.vx = 0;
+          setTreatPos((prev) => ({ ...prev, visible: false }));
+          if (c.y >= -2 && !reduce) {
+            c.vy = -195;
+            sq.phase = "airborne";
+          }
+          modeRef.current = "rest";
+          setPoseSafe("happy");
+          spawnHearts(2);
+          purr();
+          setMood(
+            TREAT_LINES[Math.floor(Math.random() * TREAT_LINES.length)] ??
+              "nom nom! yummy fish ♡",
+          );
+          enterRest(1150);
         }
       }
 
@@ -301,15 +630,111 @@ export function PlayWithMitzuDialog({
     return () => {
       ro.disconnect();
       cancelAnimationFrame(rafRef.current);
-      clearActionTimer();
+      clearTimers();
+      for (const id of heartTimersRef.current) window.clearTimeout(id);
+      heartTimersRef.current = [];
     };
-  }, [bounce, clearActionTimer, enterRest, meow, open, reduce, renderPositions, setPoseSafe]);
+  }, [
+    bounce,
+    clearTimers,
+    enterRest,
+    meow,
+    open,
+    purr,
+    recordCatch,
+    reduce,
+    renderPositions,
+    setPoseSafe,
+    spawnHearts,
+  ]);
 
   const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     if (target.closest("button") || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
-    throwBall(event.clientX - rect.left, event.clientY - rect.top);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+
+    clearTimers();
+    treat.current.visible = false;
+    setTreatPos((prev) => ({ ...prev, visible: false }));
+    setPetting(false);
+
+    // Begin drag-and-flick tracking immediately so dragging pulls & flings the ball smoothly.
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const now = performance.now();
+    dragRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startX: x,
+      startY: y,
+      samples: [{ x, y, t: now }],
+    };
+
+    modeRef.current = "dragging";
+    cat.current.vx = 0;
+    ball.current = {
+      x: Math.min(Math.max(x, BALL_R), rect.width - BALL_R),
+      y: Math.min(Math.max(y, BALL_R), rect.height - FLOOR_PAD - BALL_R),
+      vx: 0,
+      vy: 0,
+      rot: ball.current.rot,
+      visible: true,
+      activeMs: 0,
+    };
+    setBallVisible(true);
+    setPoseSafe("look");
+    setMood("Release to flick the ball!");
+    renderPositions();
+  };
+
+  const onStagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active || dragRef.current.pointerId !== event.pointerId) return;
+    if (!stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const x = Math.min(Math.max(event.clientX - rect.left, BALL_R), rect.width - BALL_R);
+    const y = Math.min(Math.max(event.clientY - rect.top, BALL_R), rect.height - FLOOR_PAD - BALL_R);
+    const now = performance.now();
+
+    const samples = dragRef.current.samples;
+    samples.push({ x, y, t: now });
+    // Keep a short rolling window (~140ms) for accurate flick velocity.
+    while (samples.length > 2 && now - samples[0]!.t > 140) {
+      samples.shift();
+    }
+
+    ball.current.x = x;
+    ball.current.y = y;
+    const left = x < cat.current.x;
+    if (cat.current.facingLeft !== left) {
+      cat.current.facingLeft = left;
+      setFacingLeft(left);
+    }
+    renderPositions();
+  };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active || dragRef.current.pointerId !== event.pointerId) return;
+    const { samples, startX, startY } = dragRef.current;
+    dragRef.current.active = false;
+    dragRef.current.pointerId = null;
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+
+    const last = samples[samples.length - 1];
+    const draggedDist = last ? Math.hypot(last.x - startX, last.y - startY) : 0;
+    const { vx, vy } = computeFlickVelocity(samples, 980);
+    const speed = Math.hypot(vx, vy);
+
+    if (draggedDist > 12 && speed > 90) {
+      // Flick with the user's real drag velocity (slight lift when almost horizontal).
+      const launchVy = Math.abs(vy) < 120 ? vy - 180 : vy;
+      launchBallWithVelocity(ball.current.x, ball.current.y, vx, launchVy);
+    } else {
+      throwBall(ball.current.x, ball.current.y);
+    }
   };
 
   const frameClass = "pointer-events-none absolute inset-0 size-full object-contain object-bottom";
@@ -327,20 +752,45 @@ export function PlayWithMitzuDialog({
             </DialogDescription>
           </div>
           <p className="mr-6 shrink-0 font-mono text-xs tabular-nums text-plum">
-            Catches: {catches}
+            Catches: {catches} · Best: {bestScore}
           </p>
         </DialogHeader>
 
-        {/* Quiet cozy playroom stage */}
+        {/* Quiet cozy illustrated cat room stage */}
         <div
           ref={stageRef}
           onPointerDown={onStagePointerDown}
-          className="dot-grid relative h-64 w-full touch-none select-none overflow-hidden rounded-xl border border-border bg-lavender-soft/55 sm:h-72"
+          onPointerMove={onStagePointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          className="relative h-64 w-full cursor-grab touch-none select-none overflow-hidden rounded-xl border border-border bg-[#f7efe6] active:cursor-grabbing sm:h-72"
         >
-          <div
+          <img
+            src="/assets/aistudio/image_f28baaad.png"
+            alt=""
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[18px] border-t border-border bg-mist"
+            draggable={false}
+            referrerPolicy="no-referrer"
+            className="pointer-events-none absolute inset-0 size-full object-cover object-bottom"
           />
+
+          {/* Soft floor shadow beneath Mitzu — shrinks and softens as she jumps */}
+          <div
+            ref={shadowElRef}
+            aria-hidden
+            className="pointer-events-none absolute left-0 top-0 h-3 w-16 rounded-full bg-ink/45 blur-[3px] will-change-transform"
+          />
+
+          {/* Fish treat marker */}
+          {treatPos.visible ? (
+            <div
+              aria-hidden
+              style={{ left: `${treatPos.x}px`, bottom: `${FLOOR_PAD + 4}px` }}
+              className="pointer-events-none absolute -translate-x-1/2 rounded-full border border-sky bg-sky-soft px-2.5 py-1.5 text-primary shadow-soft motion-safe:animate-[chip-float_1.6s_ease-in-out_infinite]"
+            >
+              <Fish className="size-5" />
+            </div>
+          ) : null}
 
           {/* Mitzu */}
           <button
@@ -350,38 +800,91 @@ export function PlayWithMitzuDialog({
               e.stopPropagation();
               triggerPet();
             }}
-            aria-label="Pet Mitzu"
-            className="absolute left-0 top-0 size-[96px] cursor-pointer rounded-2xl will-change-transform focus-visible:outline-2 focus-visible:outline-ring"
+            onPointerMove={(e) => {
+              handleStrokeMove(e.clientX, e.clientY);
+            }}
+            onPointerLeave={resetStroke}
+            onPointerUp={resetStroke}
+            aria-label="Pet or stroke Mitzu"
+            className="absolute left-0 top-0 size-[96px] cursor-pointer touch-none rounded-2xl will-change-transform focus-visible:outline-2 focus-visible:outline-ring"
           >
             <span
-              className={cn(
-                "block size-full transition-transform duration-700 ease-in-out",
-                facingLeft && pose === "walk" && "-scale-x-100",
-                pose === "walk" && "motion-safe:animate-[cat-bob_0.3s_ease-in-out_infinite]",
-                spinning && "motion-safe:animate-[cat-spin_0.75s_ease-in-out_1]",
-              )}
+              ref={catSquashRef}
+              className="block size-full origin-bottom will-change-transform"
             >
-              <img src={sitUrl} alt="" width={240} height={240} className={cn(frameClass, pose === "sit" ? "opacity-100" : "opacity-0")} />
-              <img src={lookUrl} alt="" width={240} height={240} className={cn(frameClass, pose === "look" ? "opacity-100" : "opacity-0")} />
-              <img src={happyUrl} alt="" width={240} height={240} className={cn(frameClass, pose === "happy" ? "opacity-100" : "opacity-0")} />
-              <span className={cn("absolute inset-0", pose === "walk" ? "opacity-100" : "opacity-0")}>
-                <img src={walk1Url} alt="" width={240} height={240} className="pointer-events-none absolute inset-0 size-full object-contain object-bottom animate-[cat-step-a_0.28s_steps(1)_infinite]" />
-                <img src={walk2Url} alt="" width={240} height={240} className="pointer-events-none absolute inset-0 size-full object-contain object-bottom animate-[cat-step-b_0.28s_steps(1)_infinite]" />
+              <span
+                className={cn(
+                  "block size-full origin-bottom transition-transform duration-300 ease-in-out",
+                  facingLeft && pose === "walk" && "-scale-x-100",
+                  pose === "walk" && "motion-safe:animate-[cat-bob_0.3s_ease-in-out_infinite]",
+                  petting && pose === "pet" && "motion-safe:animate-[cat-nuzzle_0.85s_ease-in-out_infinite]",
+                )}
+              >
+                <img
+                  src={sitUrl}
+                  alt=""
+                  width={240}
+                  height={240}
+                  className={cn(frameClass, pose === "sit" ? "opacity-100" : "opacity-0")}
+                />
+                <img
+                  src={lookUrl}
+                  alt=""
+                  width={240}
+                  height={240}
+                  className={cn(frameClass, pose === "look" ? "opacity-100" : "opacity-0")}
+                />
+                <img
+                  src={happyUrl}
+                  alt=""
+                  width={240}
+                  height={240}
+                  className={cn(frameClass, pose === "happy" ? "opacity-100" : "opacity-0")}
+                />
+                <img
+                  src={petUrl}
+                  alt=""
+                  width={320}
+                  height={320}
+                  className={cn(frameClass, pose === "pet" ? "opacity-100" : "opacity-0")}
+                />
+                <span
+                  className={cn("absolute inset-0", pose === "walk" ? "opacity-100" : "opacity-0")}
+                >
+                  <img
+                    src={walk1Url}
+                    alt=""
+                    width={240}
+                    height={240}
+                    className="pointer-events-none absolute inset-0 size-full object-contain object-bottom animate-[cat-step-a_0.28s_steps(1)_infinite]"
+                  />
+                  <img
+                    src={walk2Url}
+                    alt=""
+                    width={240}
+                    height={240}
+                    className="pointer-events-none absolute inset-0 size-full object-contain object-bottom animate-[cat-step-b_0.28s_steps(1)_infinite]"
+                  />
+                </span>
               </span>
             </span>
 
-            {heartKey > 0 ? (
+            {hearts.map((heart) => (
               <span
-                key={heartKey}
+                key={heart.id}
                 aria-hidden
-                className="pointer-events-none absolute -top-2 right-2 text-lg text-primary motion-safe:animate-[zzz_1s_ease-out_both]"
+                style={{ left: `${heart.x}px`, top: `${heart.y}px` }}
+                className={cn(
+                  "pointer-events-none absolute text-primary motion-safe:animate-[zzz_1s_ease-out_both]",
+                  heart.size === "md" ? "text-lg" : "text-sm",
+                )}
               >
                 ♡
               </span>
-            ) : null}
+            ))}
           </button>
 
-          {/* Yarn ball (appears only when thrown, disappears once caught) */}
+          {/* Yarn ball (appears when dragged or thrown, disappears once caught) */}
           <div
             ref={ballElRef}
             aria-hidden
@@ -424,6 +927,13 @@ export function PlayWithMitzuDialog({
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-lavender-soft"
             >
               <Heart className="size-4" /> Pet
+            </button>
+            <button
+              type="button"
+              onClick={dropTreat}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-lavender-soft"
+            >
+              <Fish className="size-4" /> Treat
             </button>
           </div>
           <button

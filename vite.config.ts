@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
-  server: { host: "0.0.0.0", port: 3000 },
+  server: { host: "0.0.0.0", port: 3000, allowedHosts: true },
   build: { chunkSizeWarningLimit: 1500 },
   resolve: {
     dedupe: ["react", "react-dom", "@tanstack/react-router", "@tanstack/react-start"],

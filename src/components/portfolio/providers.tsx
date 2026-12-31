@@ -9,6 +9,7 @@ type SoundApi = {
   toggleMuted: () => void;
   meow: () => void;
   meowProximity: () => void;
+  purr: () => void;
   pop: () => void;
   chessMove: () => void;
   chessCapture: () => void;
@@ -91,6 +92,40 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     },
     [getContext],
   );
+
+  const purr = useCallback(() => {
+    const ctx = getContext(false);
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const carrier = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    carrier.type = "triangle";
+    carrier.frequency.setValueAtTime(28, now);
+    carrier.frequency.linearRampToValueAtTime(32, now + 0.28);
+    carrier.frequency.linearRampToValueAtTime(26, now + 0.6);
+
+    lfo.type = "sine";
+    lfo.frequency.setValueAtTime(24, now);
+    lfoGain.gain.setValueAtTime(0.032, now);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(140, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+
+    lfo.connect(lfoGain).connect(gain.gain);
+    carrier.connect(filter).connect(gain).connect(ctx.destination);
+    carrier.start(now);
+    lfo.start(now);
+    carrier.stop(now + 0.65);
+    lfo.stop(now + 0.65);
+  }, [getContext]);
 
   const pop = useCallback(() => {
     unlockedRef.current = true;
@@ -181,13 +216,14 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       toggleMuted,
       meow: () => meow(false),
       meowProximity: () => meow(true),
+      purr,
       pop,
       chessMove,
       chessCapture,
       bounce,
       unlocked,
     }),
-    [muted, toggleMuted, meow, pop, chessMove, chessCapture, bounce, unlocked],
+    [muted, toggleMuted, meow, purr, pop, chessMove, chessCapture, bounce, unlocked],
   );
   return <SoundContext.Provider value={value}>{children}</SoundContext.Provider>;
 }

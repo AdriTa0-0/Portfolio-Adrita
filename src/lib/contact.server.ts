@@ -1,7 +1,20 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { repeatAction, type ContactInput, type ContactResult, type StoredDeliveryStatus } from "./contact";
+import {
+  escapeHtml,
+  repeatAction,
+  type ContactInput,
+  type ContactResult,
+  type StoredDeliveryStatus,
+} from "./contact";
+import { verifyEmailAddress } from "./contact-verify.server";
 
-type Stored = { id: string; from_email: string; subject: string; message: string };
+type Stored = {
+  id: string;
+  sender_name: string;
+  from_email: string;
+  subject: string;
+  message: string;
+};
 type StoredRecord = Stored & {
   delivery_status: StoredDeliveryStatus;
   flagged_spam: boolean;
@@ -27,12 +40,29 @@ async function setStatus(id: string, status: StoredDeliveryStatus) {
   if (error) console.error("[contact] could not record delivery status", error.code);
 }
 
+export function buildContactEmailPayload(row: Stored, from: string, to: string) {
+  const safeName = escapeHtml(row.sender_name);
+  const safeEmail = escapeHtml(row.from_email);
+  const safeSubject = escapeHtml(row.subject);
+  const safeMessageHtml = escapeHtml(row.message).replace(/\r?\n/g, "<br />");
+
+  return {
+    from: `Portfolio mailbox <${from}>`,
+    to: [to],
+    reply_to: row.from_email,
+    subject: `[Portfolio] From ${row.sender_name}: ${row.subject}`,
+    text: `Name: ${row.sender_name}\nFrom: ${row.from_email}\nSubject: ${row.subject}\n\n${row.message}`,
+    html: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#1f1c2e;"><p style="margin:0 0 6px;"><strong>Name:</strong> ${safeName}</p><p style="margin:0 0 6px;"><strong>From:</strong> ${safeEmail}</p><p style="margin:0 0 16px;"><strong>Subject:</strong> ${safeSubject}</p><hr style="border:none;border-top:1px solid #e2dff0;margin:0 0 16px;" /><div style="white-space:normal;">${safeMessageHtml}</div></div>`,
+  };
+}
+
 /**
  * Sends the stored message to Adrita's private inbox through Resend.
  * Needs, all server-side only (never sent to the browser):
- *   CONTACT_TO_EMAIL   - Adrita's private address
- *   CONTACT_FROM_EMAIL - a sender on a domain verified in Resend
- *   RESEND_API_KEY     - Resend API key
+ *   CONTACT_TO_EMAIL     - Adrita's private address
+ *   CONTACT_FROM_EMAIL   - a sender on a domain verified in Resend
+ *   RESEND_API_KEY       - Resend API key
+ *   EMAIL_VERIFY_API_KEY - optional QuickEmailVerification API key
  */
 async function deliver(row: Stored): Promise<StoredDeliveryStatus> {
   const to = process.env["CONTACT_TO_EMAIL"];
@@ -51,13 +81,7 @@ async function deliver(row: Stored): Promise<StoredDeliveryStatus> {
     const response = await fetch(endpoint, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        from: `Portfolio mailbox <${from}>`,
-        to: [to],
-        reply_to: row.from_email,
-        subject: `[Portfolio] ${row.subject}`,
-        text: `From: ${row.from_email}\nSubject: ${row.subject}\n\n${row.message}`,
-      }),
+      body: JSON.stringify(buildContactEmailPayload(row, from, to)),
     });
     if (!response.ok) {
       const body = await response.text();
@@ -66,7 +90,10 @@ async function deliver(row: Stored): Promise<StoredDeliveryStatus> {
     }
     return "sent";
   } catch (error) {
-    console.error("[contact] email request threw", error instanceof Error ? error.message : "unknown");
+    console.error(
+      "[contact] email request threw",
+      error instanceof Error ? error.message : "unknown",
+    );
     return "failed";
   }
 }
@@ -79,8 +106,18 @@ function toResult(status: StoredDeliveryStatus): ContactResult {
 
 export async function submitContact(input: ContactInput): Promise<ContactResult> {
   const isBot = Boolean(input.website && input.website.trim().length > 0);
+
+  // Verify email deliverability before storing or sending (skip for trapped bots to conserve API credits).
+  if (!isBot) {
+    const verification = await verifyEmailAddress(input.fromEmail);
+    if (!verification.deliverable) {
+      return { status: "invalid_email" };
+    }
+  }
+
   const row: Stored = {
     id: input.requestId,
+    sender_name: input.name,
     from_email: input.fromEmail,
     subject: input.subject,
     message: input.message,
@@ -114,7 +151,7 @@ export async function submitContact(input: ContactInput): Promise<ContactResult>
       }
       const existing = await supabaseAdmin
         .from("contact_submissions")
-        .select("id, from_email, subject, message, delivery_status, flagged_spam")
+        .select("id, sender_name, from_email, subject, message, delivery_status, flagged_spam")
         .eq("id", input.requestId)
         .maybeSingle();
       if (existing.error || !existing.data) return { status: "error" };

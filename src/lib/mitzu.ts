@@ -191,10 +191,10 @@ export function perchPoint(
 }
 
 /**
- * Calm transition picker for Mitzu's side perches.
- * Strongly favors sitting/sleeping peacefully on the left or right edge rather
- * than wandering nonstop; moves either straight across left↔right, crawls up
- * the current side wall, or slides down leaving brief claw marks.
+ * Lively transition picker for Mitzu's side perches.
+ * Keeps brief calm pauses (sit/sleep) while favoring frequent movement:
+ * walking across left↔right, crawling up the side wall, and sliding down
+ * leaving brief claw marks.
  */
 export function chooseNextPerchAction(
   current: Perch,
@@ -205,12 +205,12 @@ export function chooseNextPerchAction(
   const oppositeSide: Side = side === "left" ? "right" : "left";
   const roll = random();
 
-  if (roll < 0.42) return { action: "rest", target: current };
-  if (roll < 0.72) return { action: "sleep", target: current };
+  if (roll < 0.18) return { action: "rest", target: current };
+  if (roll < 0.34) return { action: "sleep", target: current };
 
-  // Remaining 28%: calm movement between side perches.
-  const moveRoll = (roll - 0.72) / 0.28;
-  if (moveRoll < 0.56) {
+  // Remaining 66%: active movement between side perches.
+  const moveRoll = (roll - 0.34) / 0.66;
+  if (moveRoll < 0.42) {
     return { action: "walk-across", target: `${level}-${oppositeSide}` };
   }
   if (level === "bottom") {
@@ -219,3 +219,111 @@ export function chooseNextPerchAction(
   return { action: "slide-down", target: `bottom-${side}` };
 }
 
+/* ---------- Play with Mitzu room physics & persistence helpers ---------- */
+
+export const MITZU_BEST_SCORE_KEY = "adrita-mitzu-best-catches";
+
+export type DragSample = { x: number; y: number; t: number };
+export type SquashPhase = "neutral" | "crouch" | "airborne" | "land";
+
+/** Ground shadow shrinks and fades gently as Mitzu rises above the floor (y < 0). */
+export function shadowMetrics(
+  altitudeY: number,
+  maxJumpHeight = 140,
+): { scale: number; opacity: number } {
+  const height = Math.max(0, -altitudeY);
+  const ratio = Math.min(1, height / Math.max(1, maxJumpHeight));
+  return {
+    scale: Number((1 - ratio * 0.52).toFixed(3)),
+    opacity: Number((0.28 - ratio * 0.18).toFixed(3)),
+  };
+}
+
+/** Eases Mitzu's horizontal running speed up on takeoff and down as she nears her target. */
+export function easedChaseVelocity(
+  currentVx: number,
+  dx: number,
+  maxSpeed: number,
+  dt: number,
+  slowRadius = 110,
+): number {
+  const absDist = Math.abs(dx);
+  if (absDist < 2) {
+    return currentVx * Math.max(0, 1 - dt * 14);
+  }
+  const dir = Math.sign(dx);
+  // Smooth ease-out as she gets close to the ball or treat.
+  const proximity = Math.min(1, absDist / Math.max(1, slowRadius));
+  const easedFactor = 0.28 + 0.72 * proximity;
+  const desiredVx = dir * maxSpeed * easedFactor;
+  // Ease-in acceleration when starting from rest, faster braking when approaching.
+  const blendRate = Math.abs(desiredVx) > Math.abs(currentVx) ? 7.5 : 10.5;
+  const alpha = Math.min(1, dt * blendRate);
+  return currentVx + (desiredVx - currentVx) * alpha;
+}
+
+/** Computes a clamped throw velocity (px/s) from a short rolling buffer of pointer drag samples. */
+export function computeFlickVelocity(
+  samples: DragSample[],
+  maxSpeed = 980,
+): { vx: number; vy: number } {
+  if (samples.length < 2) return { vx: 0, vy: 0 };
+  const last = samples[samples.length - 1]!;
+  // Use a sample ~40-140ms earlier when available for smoother velocity estimation.
+  let first = samples[0]!;
+  for (let i = samples.length - 2; i >= 0; i -= 1) {
+    const candidate = samples[i]!;
+    const dtMs = last.t - candidate.t;
+    if (dtMs >= 30) {
+      first = candidate;
+      break;
+    }
+  }
+  const dtSec = Math.max(0.016, (last.t - first.t) / 1000);
+  const rawVx = (last.x - first.x) / dtSec;
+  const rawVy = (last.y - first.y) / dtSec;
+  const speed = Math.hypot(rawVx, rawVy);
+  if (speed <= maxSpeed) return { vx: rawVx, vy: rawVy };
+  const scale = maxSpeed / speed;
+  return { vx: rawVx * scale, vy: rawVy * scale };
+}
+
+/** Squash & stretch scale target for Mitzu's jump anticipation, takeoff/airborne, and landing phases. */
+export function squashStretchForPhase(
+  phase: SquashPhase,
+  vy = 0,
+): { scaleX: number; scaleY: number } {
+  if (phase === "crouch") return { scaleX: 1.16, scaleY: 0.82 };
+  if (phase === "land") return { scaleX: 1.18, scaleY: 0.8 };
+  if (phase === "airborne") {
+    const stretch = Math.min(0.18, (Math.abs(vy) / 420) * 0.16);
+    return {
+      scaleX: Number((1 - stretch * 0.72).toFixed(3)),
+      scaleY: Number((1 + stretch).toFixed(3)),
+    };
+  }
+  return { scaleX: 1, scaleY: 1 };
+}
+
+export function bestScoreFrom(current: number, best: number): number {
+  return Math.max(0, Math.floor(Math.max(current, best)));
+}
+
+export function readBestScore(): number {
+  try {
+    const raw = window.localStorage.getItem(MITZU_BEST_SCORE_KEY);
+    if (!raw) return 0;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveBestScore(score: number): void {
+  try {
+    window.localStorage.setItem(MITZU_BEST_SCORE_KEY, String(Math.max(0, Math.floor(score))));
+  } catch {
+    // Ignore storage quota or private-browsing failures.
+  }
+}

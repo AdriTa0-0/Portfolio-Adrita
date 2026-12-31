@@ -72,18 +72,17 @@ export function Experience() {
             vectorEffect="non-scaling-stroke"
           />
           {reduce ? null : (
-            <motion.path
+            <path
               d={TIMELINE_WAVE_PATH}
+              pathLength={100}
               fill="none"
               stroke="var(--primary)"
               strokeWidth="2.5"
               strokeLinecap="round"
-              strokeOpacity="0.65"
+              strokeOpacity="0.7"
               vectorEffect="non-scaling-stroke"
-              strokeDasharray="72 188"
-              initial={false}
-              animate={{ strokeDashoffset: [260, 0] }}
-              transition={{ duration: 4.8, repeat: Infinity, ease: "linear" }}
+              strokeDasharray="16 84"
+              className="timeline-flow"
             />
           )}
         </svg>
@@ -252,69 +251,71 @@ function AchievementCertificateLink({ item }: { item: Achievement }) {
 
 export function Achievements() {
   return (
-    <Section id="achievements" className="py-16 sm:py-24">
-      <SectionHeading
-        index="03"
-        eyebrow="Achievements"
-        title={achievements.heading}
-        subtitle={achievements.subtitle}
-      />
+    <Section id="achievements" className="py-12 sm:py-16">
+      <div className="mx-auto max-w-[960px]">
+        <SectionHeading
+          index="03"
+          eyebrow="Achievements"
+          title={achievements.heading}
+          subtitle={achievements.subtitle}
+        />
 
-      {/* Photo Story layout: compact centered alternating rows (220×150 non-clickable photos) */}
-      <ul className="mx-auto mt-12 flex max-w-[850px] flex-col gap-8">
-        {achievements.items.map((item, index) => {
-          const reversed = index % 2 === 1;
-          return (
-            <li key={`${item.badge}-${item.detail}`}>
-              <Reveal delay={0.06 * index}>
-                <article
-                  className={cn(
-                    "group flex flex-col items-center gap-5 text-center md:flex-row md:items-center md:justify-center md:gap-5 md:text-left",
-                    reversed && "md:flex-row-reverse md:text-right",
-                  )}
-                >
-                  {/* 220×150 image frame — subtle hover zoom only, no click popup */}
-                  <div className="h-[150px] w-[220px] shrink-0 overflow-hidden rounded-[12px] border border-[#E2DFF0] bg-mist/40 shadow-[0_6px_16px_rgba(80,70,130,0.08)]">
-                    {item.photoUrl ? (
-                      <img
-                        src={item.photoUrl}
-                        alt={`${item.badge} — ${item.detail}`}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        className={cn(
-                          "size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105",
-                          item.photoPosition ?? "object-center",
-                        )}
-                      />
-                    ) : null}
-                  </div>
-
-                  {/* Text block capped at 360px, right-aligned on reversed rows */}
-                  <div
+        {/* Compact Photo Story layout: centered alternating rows with uniform 3:2 photo frames */}
+        <ul className="mt-8 flex flex-col gap-6 sm:gap-7">
+          {achievements.items.map((item, index) => {
+            const reversed = index % 2 === 1;
+            return (
+              <li key={`${item.badge}-${item.detail}`}>
+                <Reveal delay={0.05 * index}>
+                  <article
                     className={cn(
-                      "flex max-w-[360px] flex-col items-center md:items-start",
-                      reversed && "md:items-end",
+                      "group flex flex-col items-center gap-4 text-center md:flex-row md:items-center md:justify-center md:gap-9 md:text-left",
+                      reversed && "md:flex-row-reverse md:text-right",
                     )}
                   >
-                    <h3 className="font-display text-3xl font-medium leading-tight text-primary">
-                      {item.badge}
-                    </h3>
-                    <p className="mt-1.5 text-[0.98rem] font-medium leading-snug text-ink">
-                      {item.detail}
-                    </p>
-                    {item.subtitle ? (
-                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                        {item.subtitle}
+                    {/* Uniform 3:2 medium image frame — matches Champion photo ratio cleanly, full width stacked on mobile */}
+                    <div className="aspect-[3/2] w-full shrink-0 overflow-hidden rounded-[12px] border border-[#E2DFF0] bg-mist/40 shadow-[0_6px_16px_rgba(80,70,130,0.08)] md:w-[300px]">
+                      {item.photoUrl ? (
+                        <img
+                          src={item.photoUrl}
+                          alt={`${item.badge} — ${item.detail}`}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className={cn(
+                            "size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105",
+                            item.photoPosition ?? "object-center",
+                          )}
+                        />
+                      ) : null}
+                    </div>
+
+                    {/* Text block capped at 420px, right-aligned on reversed rows */}
+                    <div
+                      className={cn(
+                        "flex max-w-[420px] flex-col items-center md:items-start",
+                        reversed && "md:items-end",
+                      )}
+                    >
+                      <h3 className="font-display text-2xl font-medium leading-tight text-primary sm:text-[1.75rem]">
+                        {item.badge}
+                      </h3>
+                      <p className="mt-1 text-[0.95rem] font-medium leading-snug text-ink">
+                        {item.detail}
                       </p>
-                    ) : null}
-                    <AchievementCertificateLink item={item} />
-                  </div>
-                </article>
-              </Reveal>
-            </li>
-          );
-        })}
-      </ul>
+                      {item.subtitle ? (
+                        <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                          {item.subtitle}
+                        </p>
+                      ) : null}
+                      <AchievementCertificateLink item={item} />
+                    </div>
+                  </article>
+                </Reveal>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </Section>
   );
 }
@@ -538,9 +539,9 @@ function ChessTile() {
       type="button"
       onClick={hop}
       aria-label="Playing Chess. Knight moves automatically; press to hop now."
-      className="group flex h-full w-full flex-col justify-between rounded-[2rem] bg-lavender-soft p-7 text-left transition-transform duration-300 hover:-translate-y-1.5"
+      className="group flex h-full w-full flex-col justify-between rounded-[1.5rem] bg-lavender-soft p-5 text-left transition-transform duration-300 hover:-translate-y-1.5"
     >
-      <div className="relative mx-auto grid aspect-square w-full max-w-[16.5rem] grid-cols-5 overflow-hidden rounded-2xl border border-primary/20">
+      <div className="relative mx-auto grid aspect-square w-full max-w-[13rem] grid-cols-5 overflow-hidden rounded-2xl border border-primary/20">
         {Array.from({ length: BOARD * BOARD }, (_, i) => {
           const row = Math.floor(i / BOARD);
           const col = i % BOARD;
@@ -555,15 +556,15 @@ function ChessTile() {
         })}
         <motion.span
           aria-hidden
-          className="absolute grid size-1/5 place-items-center text-3xl leading-none text-primary"
+          className="absolute grid size-1/5 place-items-center text-2xl leading-none text-primary"
           animate={{ left: `${knight.col * 20}%`, top: `${knight.row * 20}%` }}
           transition={{ type: "spring", stiffness: 260, damping: 20 }}
         >
           ♞
         </motion.span>
       </div>
-      <div className="mt-7">
-        <h3 className="font-display text-3xl text-ink">Playing Chess</h3>
+      <div className="mt-5">
+        <h3 className="font-display text-2xl text-ink">Playing Chess</h3>
         <p className="mt-1 font-mono text-xs text-muted-foreground">auto-playing knight</p>
       </div>
     </button>
@@ -575,25 +576,27 @@ function TravelTile() {
   useEffect(() => setMounted(true), []);
 
   return (
-    <div className="flex h-full w-full flex-col justify-between rounded-[2rem] bg-sky-soft p-7 text-left transition-transform duration-300 hover:-translate-y-1.5">
+    <div className="flex h-full w-full flex-col justify-between rounded-[1.5rem] bg-sky-soft p-5 text-left transition-transform duration-300 hover:-translate-y-1.5">
       {mounted ? (
         <Suspense
           fallback={
-            <div className="mx-auto grid aspect-square w-full max-w-[16.5rem] place-items-center rounded-2xl bg-sky/40 font-mono text-xs text-muted-foreground">
+            <div className="mx-auto grid aspect-square w-full max-w-[13rem] place-items-center rounded-2xl bg-sky/40 font-mono text-xs text-muted-foreground">
               Loading globe…
             </div>
           }
         >
-          <TravelGlobe3D />
+          <div className="mx-auto w-full max-w-[13rem]">
+            <TravelGlobe3D />
+          </div>
         </Suspense>
       ) : (
-        <div className="mx-auto grid aspect-square w-full max-w-[16.5rem] place-items-center rounded-2xl bg-sky/40 font-mono text-xs text-muted-foreground">
+        <div className="mx-auto grid aspect-square w-full max-w-[13rem] place-items-center rounded-2xl bg-sky/40 font-mono text-xs text-muted-foreground">
           3D globe
         </div>
       )}
 
-      <div className="mt-7">
-        <h3 className="font-display text-3xl text-ink">Traveling</h3>
+      <div className="mt-5">
+        <h3 className="font-display text-2xl text-ink">Traveling</h3>
         <p className="mt-1 font-mono text-xs text-muted-foreground">
           drag to spin · 8 pinned destinations
         </p>
@@ -643,9 +646,9 @@ function CreativityTile() {
         pop();
       }}
       aria-label="Creativity. Shapes rearrange automatically; press to remix now."
-      className="flex h-full w-full flex-col justify-between rounded-[2rem] bg-mist p-7 text-left transition-transform duration-300 hover:-translate-y-1.5"
+      className="flex h-full w-full flex-col justify-between rounded-[1.5rem] bg-mist p-5 text-left transition-transform duration-300 hover:-translate-y-1.5"
     >
-      <div className="relative mx-auto aspect-square w-full max-w-[16.5rem]">
+      <div className="relative mx-auto aspect-square w-full max-w-[13rem]">
         {shapes.map((shape, index) => (
           <motion.span
             key={index}
@@ -655,10 +658,10 @@ function CreativityTile() {
             aria-hidden
           />
         ))}
-        <Palette className="absolute inset-0 m-auto size-8 text-ink" aria-hidden />
+        <Palette className="absolute inset-0 m-auto size-7 text-ink" aria-hidden />
       </div>
-      <div className="mt-7">
-        <h3 className="font-display text-3xl text-ink">Creativity</h3>
+      <div className="mt-5">
+        <h3 className="font-display text-2xl text-ink">Creativity</h3>
         <p className="mt-1 font-mono text-xs text-muted-foreground">auto-remixing blocks</p>
       </div>
     </button>
@@ -684,7 +687,7 @@ export function Interests() {
         </h2>
       </div>
 
-      <div className="mt-14 grid items-stretch gap-5 md:grid-cols-3">
+      <div className="mt-10 grid items-stretch gap-4 md:grid-cols-3">
         {tiles.map((tile, index) => (
           <Reveal key={index} delay={0.08 * index} className="h-full">
             {tile}

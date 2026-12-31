@@ -94,22 +94,94 @@ describe("Mitzu's safe movement", () => {
       action: "rest",
       target: "bottom-left",
     });
-    expect(chooseNextPerchAction("bottom-right", () => 0.55)).toEqual({
+    expect(chooseNextPerchAction("bottom-right", () => 0.25)).toEqual({
       action: "sleep",
       target: "bottom-right",
     });
-    expect(chooseNextPerchAction("bottom-left", () => 0.78)).toEqual({
+    expect(chooseNextPerchAction("bottom-left", () => 0.5)).toEqual({
       action: "walk-across",
       target: "bottom-right",
     });
-    expect(chooseNextPerchAction("bottom-left", () => 0.95)).toEqual({
+    expect(chooseNextPerchAction("bottom-left", () => 0.85)).toEqual({
       action: "crawl-up",
       target: "top-left",
     });
-    expect(chooseNextPerchAction("top-right", () => 0.95)).toEqual({
+    expect(chooseNextPerchAction("top-right", () => 0.85)).toEqual({
       action: "slide-down",
       target: "bottom-right",
     });
+  });
+
+  it("shrinks and softens the floor shadow as Mitzu jumps higher", async () => {
+    const { shadowMetrics } = await import("@/lib/mitzu");
+    const ground = shadowMetrics(0);
+    const mid = shadowMetrics(-70);
+    const peak = shadowMetrics(-140);
+    expect(ground.scale).toBe(1);
+    expect(mid.scale).toBeLessThan(ground.scale);
+    expect(peak.scale).toBeLessThan(mid.scale);
+    expect(peak.opacity).toBeLessThan(ground.opacity);
+  });
+
+  it("eases running speed in from rest and slows down near the target", async () => {
+    const { easedChaseVelocity } = await import("@/lib/mitzu");
+    const start = easedChaseVelocity(0, 250, 340, 0.02);
+    expect(start).toBeGreaterThan(0);
+    expect(start).toBeLessThan(340);
+
+    const near = easedChaseVelocity(300, 12, 340, 0.02);
+    expect(near).toBeLessThan(300);
+
+    const arrived = easedChaseVelocity(120, 0.5, 340, 0.02);
+    expect(arrived).toBeLessThan(120);
+  });
+
+  it("calculates and clamps drag-and-flick launch velocities", async () => {
+    const { computeFlickVelocity } = await import("@/lib/mitzu");
+    const gentle = computeFlickVelocity([
+      { x: 100, y: 200, t: 0 },
+      { x: 120, y: 180, t: 100 },
+    ]);
+    expect(gentle.vx).toBeCloseTo(200, 0);
+    expect(gentle.vy).toBeCloseTo(-200, 0);
+
+    const huge = computeFlickVelocity(
+      [
+        { x: 0, y: 0, t: 0 },
+        { x: 500, y: -500, t: 50 },
+      ],
+      980,
+    );
+    expect(Math.hypot(huge.vx, huge.vy)).toBeLessThanOrEqual(980.01);
+  });
+
+  it("applies crouch, airborne stretch, and landing squash scales", async () => {
+    const { squashStretchForPhase } = await import("@/lib/mitzu");
+    const crouch = squashStretchForPhase("crouch");
+    const airborne = squashStretchForPhase("airborne", -400);
+    const land = squashStretchForPhase("land");
+    const neutral = squashStretchForPhase("neutral");
+
+    expect(crouch.scaleX).toBeGreaterThan(1);
+    expect(crouch.scaleY).toBeLessThan(1);
+    expect(airborne.scaleX).toBeLessThan(1);
+    expect(airborne.scaleY).toBeGreaterThan(1);
+    expect(land.scaleX).toBeGreaterThan(1);
+    expect(land.scaleY).toBeLessThan(1);
+    expect(neutral).toEqual({ scaleX: 1, scaleY: 1 });
+  });
+
+  it("tracks and persists the best catch score safely", async () => {
+    const { bestScoreFrom, readBestScore, saveBestScore, MITZU_BEST_SCORE_KEY } = await import(
+      "@/lib/mitzu"
+    );
+    window.localStorage.removeItem(MITZU_BEST_SCORE_KEY);
+    expect(readBestScore()).toBe(0);
+    expect(bestScoreFrom(3, 5)).toBe(5);
+    expect(bestScoreFrom(7, 5)).toBe(7);
+    saveBestScore(7);
+    expect(readBestScore()).toBe(7);
+    window.localStorage.removeItem(MITZU_BEST_SCORE_KEY);
   });
 });
 

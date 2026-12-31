@@ -132,6 +132,46 @@ export function StickyNoteWall() {
           </div>
         </Reveal>
       </div>
+
+      {/* Row 4: Mint green Books to Read checklist + warm cream life-as-art quote */}
+      <div className="mt-2 grid gap-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <Reveal delay={0.3} className="lg:self-start lg:pl-3">
+          <div className="relative w-full max-w-[16rem] rotate-[2.1deg] rounded-xl border border-[#BDE4CE] bg-[#E2F7EB] px-5 py-4 shadow-[0_10px_24px_-12px_rgba(32,96,64,0.25)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0">
+            <TapeStrip className="rotate-2" />
+            <h3 className="font-display text-base font-semibold leading-tight text-[#1E4733]">
+              {stickyNotes.booksHeading}
+            </h3>
+            <StickyChecklist
+              items={stickyNotes.books}
+              checked={checked}
+              onToggle={toggle}
+              accentClass="border-[#2E7D57] bg-[#2E7D57] text-white"
+            />
+          </div>
+        </Reveal>
+
+        <Reveal delay={0.34} className="flex items-start lg:justify-end lg:pr-2 xl:pt-10">
+          <div className="relative w-full max-w-[15rem] -rotate-[2.8deg] rounded-xl border border-[#F3D8BF] bg-[#FFF0E2] px-5 py-5 shadow-[0_10px_24px_-12px_rgba(126,78,38,0.24)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0">
+            <TapeStrip className="-rotate-2" />
+            <p className="font-display text-[0.98rem] italic leading-relaxed text-[#4E2F18]">
+              “{stickyNotes.quoteArt}”
+            </p>
+          </div>
+        </Reveal>
+      </div>
+
+      {/* Row 5: Soft periwinkle Stand Tall quote */}
+      <Reveal delay={0.38} className="lg:self-center lg:-translate-x-2">
+        <div className="relative w-full max-w-[18rem] -rotate-[1.6deg] rounded-xl border border-[#CBD4F5] bg-[#E8ECFF] px-5 py-5 shadow-[0_12px_26px_-14px_rgba(52,66,128,0.26)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0">
+          <TapeStrip className="rotate-1" />
+          <p className="font-display text-[1rem] italic leading-relaxed text-[#242F5C]">
+            “{stickyNotes.quoteStandTall}”
+          </p>
+          <p className="mt-2 font-mono text-[0.72rem] tracking-wide text-[#46538A]">
+            — {stickyNotes.quoteStandTallAttribution}
+          </p>
+        </div>
+      </Reveal>
     </aside>
   );
 }

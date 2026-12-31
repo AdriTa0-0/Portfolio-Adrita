@@ -22,6 +22,7 @@ export type Database = {
           from_email: string
           id: string
           message: string
+          sender_name: string
           subject: string
         }
         ComputedFields: never
@@ -32,6 +33,7 @@ export type Database = {
           from_email: string
           id?: string
           message: string
+          sender_name: string
           subject: string
         }
         Update: {
@@ -41,6 +43,7 @@ export type Database = {
           from_email?: string
           id?: string
           message?: string
+          sender_name?: string
           subject?: string
         }
         Relationships: []

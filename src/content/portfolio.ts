@@ -304,6 +304,16 @@ export const stickyNotes = {
     { id: "assign-31", label: "31 January 27" },
   ] as StickyNoteTodoItem[],
   quoteBottom: "You have the spirit of never giving up.",
+  booksHeading: "Books to Read",
+  books: [
+    { id: "book-atomic", label: "Atomic Habits, James Clear" },
+    { id: "book-deep-work", label: "Deep Work, Cal Newport" },
+    { id: "book-clean-code", label: "Clean Code, Robert C. Martin" },
+    { id: "book-queens-gambit", label: "The Queen's Gambit, Walter Tevis" },
+  ] as StickyNoteTodoItem[],
+  quoteArt: "Every life is a work of art, and it becomes complete when all the pieces come together.",
+  quoteStandTall: "Stop pitying yourself and say something to yourself so you can Stand Tall",
+  quoteStandTallAttribution: "When Life Gives You Tangerines",
 };
 
 export type ExtracurricularItem = {
@@ -398,7 +408,7 @@ export const achievements = {
       subtitle: "Organized by HerWILL and Machine Learning Bangladesh",
       certificateUrl: "/assets/aistudio/21_Tech_For_Her-AI_Hackathon_879d7360.png",
       photoUrl: "/assets/aistudio/image_eb4e4e53.png",
-      photoPosition: "object-[50%_20%]",
+      photoPosition: "object-[50%_32%]",
     },
     {
       badge: "Finalist (Top 5)",
@@ -414,7 +424,7 @@ export const achievements = {
       subtitle: "Organized by Chattogram Cantonment Public College",
       certificateUrl: "/assets/aistudio/C_Adrita_Chess_Cirtificate_257cc4fe.jpg",
       photoUrl: "/assets/aistudio/WhatsApp_Image_2026-12-31_at_7.41.36_AM_55014673.jpeg",
-      photoPosition: "object-[50%_38%]",
+      photoPosition: "object-[50%_40%]",
     },
   ] as Achievement[],
 };
@@ -594,7 +604,7 @@ export const travelDestinations: TravelDestination[] = [
 ];
 
 export const interests = {
-  heading: "Outside my little world of code.",
+  heading: "Outside my little world of code",
   items: ["Playing Chess", "Traveling", "Creativity"],
 } as const;
 

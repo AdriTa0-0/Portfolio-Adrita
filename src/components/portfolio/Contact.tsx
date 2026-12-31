@@ -4,13 +4,21 @@ import { ArrowUp, Github, Linkedin, LoaderCircle, Send } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import stampUrl from "@/assets/mitzu-sit.webp";
 import { contact, footerLine, identity, navItems } from "@/content/portfolio";
-import { fieldErrors, type ContactStatus, type FieldErrors } from "@/lib/contact";
+import {
+  fieldErrors,
+  INVALID_EMAIL_MESSAGE,
+  type ContactStatus,
+  type FieldErrors,
+} from "@/lib/contact";
 import { sendContactMessage } from "@/lib/contact.functions";
 import { cn } from "@/lib/utils";
 import { Reveal, Section, SectionHeading } from "./primitives";
 import { useSound } from "./providers";
 
-const NOTICES: Record<ContactStatus, { tone: "good" | "warn" | "bad"; text: string }> = {
+const NOTICES: Record<
+  Exclude<ContactStatus, "invalid_email">,
+  { tone: "good" | "warn" | "bad"; text: string }
+> = {
   sent: { tone: "good", text: "Sent! Your message is on its way to Adrita's inbox." },
   stored_not_sent: {
     tone: "warn",
@@ -48,16 +56,28 @@ export function Contact() {
   const send = useServerFn(sendContactMessage);
   const formId = useId();
   const requestId = useRef<string | null>(null);
-  const [values, setValues] = useState({ fromEmail: "", subject: "", message: "", website: "" });
+  const [values, setValues] = useState({
+    name: "",
+    fromEmail: "",
+    subject: "",
+    message: "",
+    website: "",
+  });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<ContactStatus | null>(null);
 
   const mutation = useMutation({
     mutationFn: (payload: Parameters<typeof send>[0]) => send(payload),
     onSuccess: (result) => {
+      if (result.status === "invalid_email") {
+        setStatus(null);
+        setErrors((current) => ({ ...current, fromEmail: INVALID_EMAIL_MESSAGE }));
+        requestId.current = null;
+        return;
+      }
       setStatus(result.status);
       if (result.status === "sent" || result.status === "stored_not_sent") {
-        setValues({ fromEmail: "", subject: "", message: "", website: "" });
+        setValues({ name: "", fromEmail: "", subject: "", message: "", website: "" });
         requestId.current = null;
       }
     },
@@ -86,7 +106,7 @@ export function Contact() {
     mutation.mutate({ data: payload });
   };
 
-  const notice = status ? NOTICES[status] : null;
+  const notice = status && status !== "invalid_email" ? NOTICES[status] : null;
   const field =
     "w-full border-0 border-b border-input bg-transparent px-0 py-2.5 text-lg text-ink placeholder:text-muted-foreground/60 focus:border-primary focus:outline-hidden focus:ring-0 focus-visible:rounded-none";
   const social =
@@ -162,6 +182,32 @@ export function Contact() {
             </div>
 
             <div className="mt-8 space-y-7 sm:pr-24">
+              <div>
+                <label
+                  htmlFor={`${formId}-name`}
+                  className="font-mono text-xs uppercase tracking-[0.16em] text-plum"
+                >
+                  Name
+                </label>
+                <input
+                  id={`${formId}-name`}
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Your name"
+                  maxLength={80}
+                  value={values.name}
+                  onChange={update("name")}
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? `${formId}-name-error` : undefined}
+                  className={field}
+                />
+                {errors.name ? (
+                  <p id={`${formId}-name-error`} className="mt-1.5 text-sm text-destructive">
+                    {errors.name}
+                  </p>
+                ) : null}
+              </div>
               <div>
                 <label
                   htmlFor={`${formId}-from`}
