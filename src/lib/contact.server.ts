@@ -1,8 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { repeatAction, type ContactInput, type ContactResult, type StoredDeliveryStatus } from "./contact";
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
-
 type Stored = { id: string; from_email: string; subject: string; message: string };
 type StoredRecord = Stored & {
   delivery_status: StoredDeliveryStatus;
@@ -34,30 +32,20 @@ async function setStatus(id: string, status: StoredDeliveryStatus) {
  * Needs, all server-side only (never sent to the browser):
  *   CONTACT_TO_EMAIL   - Adrita's private address
  *   CONTACT_FROM_EMAIL - a sender on a domain verified in Resend
- *   RESEND_API_KEY     - Resend API key (uses direct api.resend.com when LOVABLE_API_KEY is absent)
- *   LOVABLE_API_KEY    - optional, routes through Lovable connector gateway when present
+ *   RESEND_API_KEY     - Resend API key
  */
 async function deliver(row: Stored): Promise<StoredDeliveryStatus> {
   const to = process.env["CONTACT_TO_EMAIL"];
   const from = process.env["CONTACT_FROM_EMAIL"];
   const resendKey = process.env["RESEND_API_KEY"];
-  const lovableKey = process.env["LOVABLE_API_KEY"];
   if (!to || !from || !resendKey) return "not_configured";
 
-  const useGateway = Boolean(lovableKey);
-  const endpoint = useGateway ? `${GATEWAY_URL}/emails` : "https://api.resend.com/emails";
-  const headers: Record<string, string> = useGateway
-    ? {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": resendKey,
-        "Idempotency-Key": `contact-${row.id}`,
-      }
-    : {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${resendKey}`,
-        "Idempotency-Key": `contact-${row.id}`,
-      };
+  const endpoint = "https://api.resend.com/emails";
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${resendKey}`,
+    "Idempotency-Key": `contact-${row.id}`,
+  };
 
   try {
     const response = await fetch(endpoint, {
