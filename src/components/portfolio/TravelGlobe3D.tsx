@@ -217,32 +217,57 @@ export function TravelGlobe3D() {
     const mount = mountRef.current;
     if (!host || !mount) return;
 
-    // Detect software WebGL strictly for rendering cost / pacing.
+    // Create a single WebGL context directly (avoid throwaway probe contexts or loseContext(),
+    // which can trigger browser context-loss blocking).
+    const canvas = document.createElement("canvas");
+    const glOpts: WebGLContextAttributes = {
+      alpha: true,
+      antialias: true,
+      powerPreference: "low-power",
+      preserveDrawingBuffer: false,
+    };
+    const gl = canvas.getContext("webgl2", glOpts);
+    if (!gl) {
+      setFallback(true);
+      return;
+    }
+
+    // Detect software WebGL on the active context strictly for rendering cost / pacing.
     const isSoftwareGl = (() => {
       try {
-        const probe = document.createElement("canvas").getContext("webgl2");
-        if (!probe) return true;
-        const ext = probe.getExtension("WEBGL_debug_renderer_info");
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-        const gpu = String(probe.getParameter(param));
-        probe.getExtension("WEBGL_lose_context")?.loseContext();
+        const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param) ?? "");
         return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
       } catch {
-        return true;
+        return false;
       }
     })();
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        canvas,
+        context: gl,
+        antialias: true,
         alpha: true,
-        powerPreference: "high-performance",
+        powerPreference: "low-power",
       });
     } catch {
       setFallback(true);
       return;
     }
+
+    let disposed = false;
+    let stopLoopRef: () => void = () => {};
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      if (disposed) return;
+      disposed = true;
+      stopLoopRef();
+      setFallback(true);
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost, false);
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -362,7 +387,6 @@ export function TravelGlobe3D() {
     let targetRotY = globeGroup.rotation.y;
     let manualUntil = 0;
     let inView = true;
-    let disposed = false;
     let frameId = 0;
 
     // Gentle auto-tour between Europe (-102°) and Southeast Asia (-188°) longitudes so both regions shine.
@@ -417,6 +441,7 @@ export function TravelGlobe3D() {
       frameId = 0;
       running = false;
     };
+    stopLoopRef = stopLoop;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -562,6 +587,7 @@ export function TravelGlobe3D() {
     return () => {
       disposed = true;
       stopLoop();
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       document.removeEventListener("visibilitychange", onVisibility);
       host.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
