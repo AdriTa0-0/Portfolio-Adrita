@@ -33,7 +33,7 @@ Sections that you'll find :
 **Contact** A letter-style form that reaches my inbox 
 
 ### Key Features
-#### Mitzu, the Cat Companion
+**Mitzu, the Cat Companion**
 An animated cat, named after my own, who walks, climbs, sits and naps around the page.
 #### Playable Chess
 Play against the computer, swap sides, undo a move or start a new game.
@@ -45,6 +45,7 @@ Drag or swipe through design work and click any piece to zoom in.
 A playful wall of to-dos, deadlines and favourite lines.
 #### Responsive Design
 Built to work across desktop and mobile screens.
+
 ---
 
 ## Featured Work
