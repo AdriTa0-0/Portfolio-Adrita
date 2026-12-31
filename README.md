@@ -20,7 +20,6 @@ I'm an undergraduate Computer Science student at Asian University for Women (AUW
 ## Explore the Portfolio
 
 Sections that you'll find :
-
 **About** A short introduction, presented as a code snippet 
 **Experience** Teaching and student assistant roles, leadership and communities 
 **Skills & Certificates** Technical tools and an interactive bookshelf of courses 
@@ -33,18 +32,12 @@ Sections that you'll find :
 **Contact** A letter-style form that reaches my inbox 
 
 ### Key Features
-**Mitzu, the Cat Companion**
-An animated cat, named after my own, who walks, climbs, sits and naps around the page.
-#### Playable Chess
-Play against the computer, swap sides, undo a move or start a new game.
-#### 3D Travel Globe
-Drag and spin a globe with pinned destinations.
-#### Interactive Galleries
-Drag or swipe through design work and click any piece to zoom in.
-#### Sticky Notes
-A playful wall of to-dos, deadlines and favourite lines.
-#### Responsive Design
-Built to work across desktop and mobile screens.
+**Mitzu, the Cat Companion** : An animated cat, named after my own, who walks, climbs, sits and naps around the page.
+**Playable Chess** : Play against the computer, swap sides, undo a move or start a new game.
+**3D Travel Globe** : Drag and spin a globe with pinned destinations.
+**Interactive Galleries** : Drag or swipe through design work and click any piece to zoom in.
+**Sticky Notes** : A playful wall of to-dos, deadlines and favourite lines.
+**Responsive Design** : Built to work across desktop and mobile screens.
 
 ---
 
