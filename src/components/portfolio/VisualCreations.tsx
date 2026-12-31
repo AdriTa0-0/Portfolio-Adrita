@@ -277,7 +277,7 @@ export function VisualCreations() {
   }, [activeIndex, stepItem]);
 
   return (
-    <Section id="creations" className="overflow-hidden bg-background py-16 sm:py-24">
+    <Section id="creations" className="overflow-hidden bg-background py-8 sm:py-10">
       <SectionHeading
         index="06"
         eyebrow="Graphic design"

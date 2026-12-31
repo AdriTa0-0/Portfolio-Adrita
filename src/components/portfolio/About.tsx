@@ -43,7 +43,7 @@ export function Skills() {
   } | null>(null);
 
   return (
-    <Section id="skills" className="overflow-hidden bg-mist/35 py-16 sm:py-24">
+    <Section id="skills" className="overflow-hidden bg-mist/35 py-8 sm:py-10">
       <SectionHeading
         index="02"
         eyebrow="Skills & certificates"

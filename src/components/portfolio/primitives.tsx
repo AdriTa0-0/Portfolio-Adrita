@@ -50,11 +50,11 @@ export function SectionHeading({
         <span className="h-px w-10 bg-plum/40" aria-hidden />
         {eyebrow}
       </p>
-      <h2 className="mt-5 font-display text-4xl font-medium leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-6xl">
+      <h2 className="mt-3 font-display text-4xl font-medium leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-6xl">
         {title}
       </h2>
       {subtitle ? (
-        <p className={cn("mt-5 max-w-xl text-lg text-muted-foreground", subtitleClassName)}>
+        <p className={cn("mt-3 max-w-xl text-lg text-muted-foreground", subtitleClassName)}>
           {subtitle}
         </p>
       ) : null}
@@ -72,7 +72,7 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section id={id} className={cn("relative px-6 py-24 sm:py-32 lg:px-10", className)}>
+    <section id={id} className={cn("relative px-6 py-12 sm:py-16 lg:px-10", className)}>
       <div className="mx-auto max-w-6xl">{children}</div>
     </section>
   );

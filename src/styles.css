@@ -290,7 +290,7 @@
   50% { transform: translateY(-4px); }
 }
 @keyframes timeline-flow {
-  from { stroke-dashoffset: 100; }
+  from { stroke-dashoffset: 25; }
   to { stroke-dashoffset: 0; }
 }
 
@@ -315,7 +315,7 @@
   animation: chip-float 4.2s ease-in-out infinite;
 }
 @utility timeline-flow {
-  animation: timeline-flow 3.8s linear infinite;
+  animation: timeline-flow 1.15s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

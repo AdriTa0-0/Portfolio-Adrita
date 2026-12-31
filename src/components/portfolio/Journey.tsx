@@ -51,11 +51,11 @@ export function Experience() {
   const reduce = useReducedMotion() ?? false;
 
   return (
-    <Section id="experience" className="py-16 sm:py-24">
+    <Section id="experience" className="py-8 sm:py-10">
       <SectionHeading index="01" eyebrow="Experience" title={experience.heading} />
 
       {/* Split layout: wavy vertical timeline on the left + casual pastel sticky note wall on the right */}
-      <div className="mt-12 grid items-start gap-12 lg:grid-cols-12 lg:gap-10">
+      <div className="mt-10 grid items-start gap-12 lg:grid-cols-12 lg:gap-10">
         <div className="relative min-w-0 lg:col-span-7">
         {/* Continuous flowing SVG wave rail */}
         <svg
@@ -77,11 +77,11 @@ export function Experience() {
               pathLength={100}
               fill="none"
               stroke="var(--primary)"
-              strokeWidth="2.5"
+              strokeWidth="2.6"
               strokeLinecap="round"
-              strokeOpacity="0.7"
+              strokeOpacity="0.82"
               vectorEffect="non-scaling-stroke"
-              strokeDasharray="16 84"
+              strokeDasharray="8 17"
               className="timeline-flow"
             />
           )}
@@ -251,7 +251,7 @@ function AchievementCertificateLink({ item }: { item: Achievement }) {
 
 export function Achievements() {
   return (
-    <Section id="achievements" className="py-12 sm:py-16">
+    <Section id="achievements" className="py-8 sm:py-10">
       <div className="mx-auto max-w-[960px]">
         <SectionHeading
           index="03"
@@ -376,7 +376,7 @@ export function Leadership() {
   const [tappedId, setTappedId] = useState<string | null>(null);
 
   return (
-    <Section id="leadership" className="bg-lavender-soft/60 py-16 sm:py-24">
+    <Section id="leadership" className="bg-lavender-soft/60 py-8 sm:py-10">
       <div className="max-w-3xl">
         <p className="eyebrow flex items-center gap-3">
           <span>07</span>
@@ -675,7 +675,7 @@ export function Interests() {
     <CreativityTile key="creativity" />,
   ];
   return (
-    <Section id="interests" className="py-16 sm:py-24">
+    <Section id="interests" className="py-8 sm:py-10">
       <div className="max-w-none">
         <p className="eyebrow flex items-center gap-3">
           <span>08</span>

@@ -172,7 +172,7 @@ export function Projects() {
   const [chessProject, ...otherProjects] = projects;
 
   return (
-    <Section id="projects" className="py-16 sm:py-24">
+    <Section id="projects" className="py-8 sm:py-10">
       <SectionHeading index="04" eyebrow="Selected work" title={projectsHeading} />
 
       {/* Featured card: AUW Chess Club with screenshot above description & embedded chess board */}
@@ -294,7 +294,7 @@ export function Research() {
   return (
     <Section
       id="research"
-      className="relative overflow-hidden bg-gradient-to-br from-lavender-soft/75 via-mist/55 to-sky-soft/65 py-16 sm:py-22"
+      className="relative overflow-hidden bg-gradient-to-br from-lavender-soft/75 via-mist/55 to-sky-soft/65 py-8 sm:py-10"
     >
       <div className="relative">
         <SectionHeading index="05" eyebrow="Research" title={research.heading} />
