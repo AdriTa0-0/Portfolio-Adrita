@@ -109,13 +109,11 @@ export function Contact() {
 
   const notice = status && status !== "invalid_email" ? NOTICES[status] : null;
   const field =
-    "w-full border-0 border-b border-input bg-transparent px-0 py-2.5 text-lg text-ink placeholder:text-muted-foreground/60 focus:border-primary focus:outline-hidden focus:ring-0 focus-visible:rounded-none";
-  const social =
-    "inline-flex items-center gap-2 rounded-full border border-primary/25 bg-background px-5 py-3 text-sm font-medium text-ink shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/45 hover:bg-lavender-soft";
+    "w-full border-0 border-b border-input bg-transparent px-0 py-1.5 text-base text-ink placeholder:text-muted-foreground/60 focus:border-primary focus:outline-hidden focus:ring-0 focus-visible:rounded-none";
 
   return (
-    <Section id="contact" className="bg-lavender-soft/65 py-16 sm:py-24">
-      <div className="grid gap-14 lg:grid-cols-12">
+    <Section id="contact" className="bg-lavender-soft/65 pb-8 pt-14 sm:pb-10 sm:pt-18">
+      <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-5">
           <SectionHeading
             index="09"
@@ -123,34 +121,15 @@ export function Contact() {
             title={contact.heading}
             subtitle={contact.description}
           />
-          <Reveal className="mt-10" delay={0.1}>
+          <Reveal className="mt-8" delay={0.1}>
             <MailboxArt raised={mutation.isPending || status === "sent"} />
           </Reveal>
-          {/* Centered neatly beneath the mailbox */}
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            {identity.githubUrl ? (
-              <a
-                href={identity.githubUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={social}
-                aria-label="Adrita Guha on GitHub (opens in a new tab)"
-              >
-                <Github className="size-4" /> GitHub
-              </a>
-            ) : null}
-            {identity.linkedinUrl ? (
-              <a
-                href={identity.linkedinUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={social}
-                aria-label="Adrita Guha on LinkedIn (opens in a new tab)"
-              >
-                <Linkedin className="size-4" /> LinkedIn
-              </a>
-            ) : null}
-          </div>
+          {/* Centered two-line italic quote beneath the mailbox */}
+          <p className="mx-auto mt-6 max-w-md text-center font-display text-sm italic leading-relaxed text-plum sm:text-[0.95rem]">
+            “May you never lose the curiosity to wonder,
+            <br className="hidden sm:block" />{" "}
+            the courage to explore, and the kindness to begin”
+          </p>
         </div>
 
         <Reveal className="lg:col-span-7" delay={0.15}>
@@ -158,13 +137,13 @@ export function Contact() {
             onSubmit={onSubmit}
             noValidate
             aria-label="Send Adrita a message"
-            className="relative rounded-[2rem] bg-card p-7 shadow-lift transition-transform duration-500 focus-within:-rotate-0 sm:p-10 lg:rotate-1"
+            className="relative mx-auto w-full max-w-[34rem] rounded-[1.75rem] bg-card p-6 shadow-lift transition-transform duration-500 focus-within:-rotate-0 sm:p-7 lg:ml-auto lg:mr-0 lg:rotate-1"
           >
             <div
-              className="absolute right-6 top-6 hidden rotate-6 rounded-md border-2 border-dashed border-plum/50 bg-sky-soft p-1.5 sm:block"
+              className="absolute right-5 top-5 hidden rotate-6 rounded-md border-2 border-dashed border-plum/50 bg-sky-soft p-1 sm:block"
               aria-hidden
             >
-              <img src={stampUrl} alt="" width={64} height={64} loading="lazy" className="size-14" />
+              <img src={stampUrl} alt="" width={64} height={64} loading="lazy" className="size-12" />
             </div>
             <p className="eyebrow">A letter for Adrita</p>
 
@@ -182,7 +161,7 @@ export function Contact() {
               />
             </div>
 
-            <div className="mt-8 space-y-7 sm:pr-24">
+            <div className="mt-5 space-y-4 sm:pr-20">
               <div>
                 <label
                   htmlFor={`${formId}-name`}
@@ -261,7 +240,7 @@ export function Contact() {
                 ) : null}
               </div>
             </div>
-            <div className="mt-7">
+            <div className="mt-4">
               <label
                 htmlFor={`${formId}-message`}
                 className="font-mono text-xs uppercase tracking-[0.16em] text-plum"
@@ -271,7 +250,7 @@ export function Contact() {
               <textarea
                 id={`${formId}-message`}
                 name="message"
-                rows={6}
+                rows={3}
                 placeholder="Write your message here…"
                 maxLength={4000}
                 value={values.message}
@@ -287,11 +266,11 @@ export function Contact() {
               ) : null}
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center gap-4">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
                 disabled={mutation.isPending}
-                className="inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 text-sm font-medium text-primary-foreground shadow-soft transition-transform hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-70"
+                className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground shadow-soft transition-transform hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-70"
               >
                 {mutation.isPending ? (
                   <>
@@ -303,12 +282,12 @@ export function Contact() {
                   </>
                 )}
               </button>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs text-muted-foreground sm:text-sm">
                 Your email stays private and is only used so Adrita can reply.
               </p>
             </div>
 
-            <div role="status" aria-live="polite" className="mt-6 min-h-6">
+            <div role="status" aria-live="polite" className={notice ? "mt-4" : ""}>
               {notice ? (
                 <p
                   className={cn(
@@ -339,7 +318,7 @@ export function Footer() {
   );
 
   return (
-    <footer className="relative bg-lavender-soft/65 pt-5">
+    <footer className="relative bg-lavender-soft/65 pt-0">
       {/* Seamless scalloped wavy top border ("dheu dheu" effect) */}
       <div
         aria-hidden
