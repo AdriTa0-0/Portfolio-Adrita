@@ -34,7 +34,7 @@ Sections that you'll find :
 
 ## Key Features
 
-# 🐈 Mitzu, the Cat Companion
+##### 🐈 Mitzu, the Cat Companion
 An animated cat, named after my own, who walks, climbs, sits and naps around the page.
 # ♟️ Playable Chess
 Play against the computer, swap sides, undo a move or start a new game.
