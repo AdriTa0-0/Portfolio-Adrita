@@ -4,6 +4,7 @@ import { useState } from "react";
 import { about, identity } from "@/content/portfolio";
 import { cn } from "@/lib/utils";
 import { useSound } from "./providers";
+import { TypingMitzu } from "./TypingMitzu";
 
 const traitIcons = {
   problem: Puzzle,
@@ -199,6 +200,9 @@ export function Hero() {
             <p className="fade-up mt-6 max-w-lg text-base leading-relaxed text-foreground/80 [animation-delay:0.18s] sm:text-lg">
               {identity.intro}
             </p>
+
+            {/* Interactive typing Mitzu desk widget filling the left Hero space */}
+            <TypingMitzu />
           </div>
 
           {/* Right column: minimalist code box framing Adrita's AUW photo + embedded bio */}

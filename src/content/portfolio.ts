@@ -20,10 +20,13 @@ export const identity = {
 };
 
 export const navItems = [
+  { id: "top", label: "Home" },
   { id: "experience", label: "Experience" },
   { id: "skills", label: "Skills" },
-  { id: "achievements", label: "Achievements" },
+  { id: "achievements", label: "Awards" },
   { id: "projects", label: "Projects" },
+  { id: "research", label: "Research" },
+  { id: "creations", label: "Visuals" },
   { id: "contact", label: "Contact" },
 ] as const;
 

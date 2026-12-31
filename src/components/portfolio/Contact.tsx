@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, Github, Linkedin, LoaderCircle, Send } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import stampUrl from "@/assets/mitzu-sit.webp";
-import { contact, footerLine, identity, navItems } from "@/content/portfolio";
+import { contact, footerLine, identity } from "@/content/portfolio";
 import {
   fieldErrors,
   INVALID_EMAIL_MESSAGE,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/contact";
 import { sendContactMessage } from "@/lib/contact.functions";
 import { cn } from "@/lib/utils";
+import { RadialFooterNav } from "./RadialFooterNav";
 import { Reveal, Section, SectionHeading } from "./primitives";
 import { useSound } from "./providers";
 
@@ -329,17 +330,15 @@ export function Contact() {
 }
 
 export function Footer() {
-  const navLink =
-    "whitespace-nowrap text-sm text-muted-foreground transition-colors duration-200 hover:text-ink";
   const socialLink =
     "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:bg-lavender-soft hover:text-ink";
 
   return (
-    <footer className="relative overflow-hidden border-t border-border bg-background px-6 pb-20 pt-16 lg:px-10">
+    <footer className="relative overflow-hidden border-t border-border bg-[radial-gradient(ellipse_at_78%_42%,rgba(220,213,245,0.4),rgba(232,240,252,0.2)_45%,var(--color-background)_78%)] px-6 pb-16 pt-12 lg:px-10">
       <div className="mx-auto max-w-6xl">
-        {/* Closing personal-journal spread */}
-        <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
-          <div className="max-w-md space-y-3">
+        {/* Closing spread with petite glassmorphic radial navigation */}
+        <div className="flex flex-col items-start justify-between gap-10 md:flex-row md:items-center">
+          <div className="max-w-md space-y-3.5">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-plum">
               Closing note
             </p>
@@ -349,33 +348,26 @@ export function Footer() {
             <p className="text-base leading-relaxed text-muted-foreground">
               {footerLine}
             </p>
+            <div className="pt-1.5">
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-border bg-card/85 px-4 py-2 text-sm font-medium text-ink shadow-xs backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-lavender-soft"
+              >
+                Back to top
+                <ArrowUp className="size-4 transition-transform duration-200 group-hover:-translate-y-0.5" />
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-medium text-ink shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-lavender-soft"
-          >
-            Back to top
-            <ArrowUp className="size-4 transition-transform duration-200 group-hover:-translate-y-0.5" />
-          </button>
+          <div className="flex w-full justify-center md:w-auto md:justify-end">
+            <RadialFooterNav />
+          </div>
         </div>
 
         {/* Clean single-line journal colophon */}
-        <div className="mt-12 flex flex-col gap-5 border-t border-border pt-7 lg:flex-row lg:items-center lg:justify-between">
-          <nav aria-label="Footer">
-            <ul className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              {navItems.map((item) => (
-                <li key={item.id}>
-                  <a href={`#${item.id}`} className={navLink}>
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-border/80 pt-7 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {identity.githubUrl ? (
               <a
                 href={identity.githubUrl}
@@ -398,11 +390,11 @@ export function Footer() {
                 <Linkedin className="size-4" /> LinkedIn
               </a>
             ) : null}
-            <span className="hidden h-3.5 w-px bg-border sm:inline-block" aria-hidden />
-            <p className="text-sm text-muted-foreground">
-              © 2026 {identity.name}. All rights reserved.
-            </p>
           </div>
+
+          <p className="text-sm text-muted-foreground">
+            © 2026 {identity.name}. All rights reserved.
+          </p>
         </div>
       </div>
     </footer>

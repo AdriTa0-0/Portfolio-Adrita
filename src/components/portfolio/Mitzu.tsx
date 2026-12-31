@@ -80,6 +80,32 @@ export function Mitzu() {
   const [message, setMessage] = useState<string | null>(null);
   const [bubbleRight, setBubbleRight] = useState(false);
   const [bubbleBelow, setBubbleBelow] = useState(false);
+  const [active, setActive] = useState(false);
+  const activeRef = useRef(false);
+
+  useEffect(() => {
+    const checkVisibility = () => {
+      const aboutEl = document.getElementById("about");
+      let shouldShow = window.scrollY > 120;
+      if (aboutEl) {
+        const rect = aboutEl.getBoundingClientRect();
+        shouldShow = window.scrollY > 60 && rect.top <= window.innerHeight * 0.92;
+      }
+      if (playOpenRef.current) shouldShow = true;
+      if (activeRef.current !== shouldShow) {
+        activeRef.current = shouldShow;
+        setActive(shouldShow);
+      }
+    };
+
+    checkVisibility();
+    window.addEventListener("scroll", checkVisibility, { passive: true });
+    window.addEventListener("resize", checkVisibility);
+    return () => {
+      window.removeEventListener("scroll", checkVisibility);
+      window.removeEventListener("resize", checkVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     playOpenRef.current = playOpen;
@@ -235,12 +261,13 @@ export function Mitzu() {
 
     function decide() {
       if (
+        !activeRef.current ||
         document.hidden ||
         poseRef.current === "happy" ||
         directHoverRef.current ||
         playOpenRef.current
       ) {
-        return schedule(1800);
+        return schedule(1000);
       }
 
       // Opening showcase so visitors quickly see Mitzu crawl up and scratch-slide down.
@@ -284,7 +311,7 @@ export function Mitzu() {
     };
 
     const onPointer = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse" || playOpenRef.current) return;
+      if (!activeRef.current || event.pointerType !== "mouse" || playOpenRef.current) return;
       // Ignore passive proximity hits during scrolling so Mitzu keeps walking smoothly.
       if (performance.now() < scrollingUntilRef.current) return;
       const el = wrap.current;
@@ -404,7 +431,8 @@ export function Mitzu() {
   return (
     <>
       {/* Fading twin-paw claw scratch trails aligned directly inside Mitzu's raised paws with light paper-tear curl */}
-      {clawMarks.map((mark) => (
+      {active &&
+        clawMarks.map((mark) => (
         <svg
           key={mark.id}
           aria-hidden
@@ -511,9 +539,15 @@ export function Mitzu() {
 
       <div
         ref={wrap}
-        onPointerEnter={() => revealPrompt(true)}
+        onPointerEnter={() => {
+          if (activeRef.current) revealPrompt(true);
+        }}
         onPointerLeave={() => scheduleHidePrompt(420)}
-        className="pointer-events-none fixed left-0 top-0 z-30 w-12 will-change-transform sm:w-16"
+        aria-hidden={!active}
+        className={cn(
+          "pointer-events-none fixed left-0 top-0 z-30 w-12 transition-opacity duration-300 will-change-transform sm:w-16",
+          active ? "opacity-100" : "opacity-0",
+        )}
       >
         {/* Interactive speech bubble with "Play with Mitzu" button on proximity/hover */}
         <div
@@ -522,7 +556,7 @@ export function Mitzu() {
             "absolute w-max max-w-[13.5rem] rounded-2xl border border-border bg-card px-3 py-2 text-sm text-ink shadow-soft transition-all duration-200",
             bubbleBelow ? "top-full mt-2" : "bottom-full mb-2",
             bubbleRight ? "right-0" : "left-0",
-            bubbleVisible
+            active && bubbleVisible
               ? "pointer-events-auto translate-y-0 opacity-100"
               : "pointer-events-none translate-y-1 opacity-0",
           )}
@@ -544,12 +578,18 @@ export function Mitzu() {
 
         <button
           type="button"
+          tabIndex={active ? 0 : -1}
           onClick={react}
-          onFocus={() => revealPrompt(true)}
+          onFocus={() => {
+            if (activeRef.current) revealPrompt(true);
+          }}
           onBlur={() => scheduleHidePrompt(300)}
           aria-label="Mitzu the cat. Press to pet her, or hover to play."
           data-pose={isClimbing ? "climb" : isSliding ? "slide" : pose}
-          className="pointer-events-auto relative block aspect-square w-full cursor-pointer rounded-xl"
+          className={cn(
+            "relative block aspect-square w-full rounded-xl",
+            active ? "pointer-events-auto cursor-pointer" : "pointer-events-none",
+          )}
         >
           <span className={cn("absolute inset-0 block transition-transform duration-200", orientClass)}>
             <img
