@@ -5,6 +5,8 @@ A minimalist, interactive portfolio that brings together my projects, research, 
 
 **🌐 Live Website:** [Visit my portfolio](https://guha-adrita.vercel.app)
 
+![Portfolio preview](preview.png)
+
 ---
 
 ## Project Overview
