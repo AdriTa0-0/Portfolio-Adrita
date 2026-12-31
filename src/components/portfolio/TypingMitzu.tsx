@@ -33,50 +33,50 @@ const CAT_FACING_KEY_ROWS: ReadonlyArray<
   ReadonlyArray<{ w: string; accent?: "lavender" | "amber" | "plum" }>
 > = [
   [
-    { w: "w-3.5", accent: "lavender" },
+    { w: "w-3", accent: "lavender" },
+    { w: "w-3", accent: "amber" },
+    { w: "w-3" },
+    { w: "w-12" },
+    { w: "w-3" },
+    { w: "w-3", accent: "lavender" },
+  ],
+  [
     { w: "w-3.5", accent: "amber" },
-    { w: "w-3.5" },
-    { w: "w-14" },
-    { w: "w-3.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-3.5", accent: "plum" },
+  ],
+  [
+    { w: "w-3" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-3.5", accent: "amber" },
+  ],
+  [
     { w: "w-3.5", accent: "lavender" },
-  ],
-  [
-    { w: "w-4.5", accent: "amber" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
+    { w: "w-2.5" },
     { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-4.5", accent: "plum" },
-  ],
-  [
-    { w: "w-3.5" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-4", accent: "amber" },
-  ],
-  [
-    { w: "w-4", accent: "lavender" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3" },
-    { w: "w-3.5" },
   ],
 ];
 
@@ -84,7 +84,85 @@ const CAT_FACING_KEY_ROWS: ReadonlyArray<
 const LEFT_EYE = { cx: 123.75, cy: 160.25, rx: 23.5, ry: 18.5 };
 const RIGHT_EYE = { cx: 224.0, cy: 160.25, rx: 23.5, ry: 18.5 };
 
-/** Cute miniature desk table lamp with a draggable/clickable beaded pull-cord string. */
+/** Generates a smooth fuzzy scalloped oval rug SVG path around (cx, cy). */
+function buildScallopedOvalPath(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  lobes = 34,
+  fluff = 3.2,
+): string {
+  const pts: string[] = [];
+  for (let i = 0; i < lobes; i += 1) {
+    const a1 = (i / lobes) * Math.PI * 2;
+    const aMid = ((i + 0.5) / lobes) * Math.PI * 2;
+    const a2 = ((i + 1) / lobes) * Math.PI * 2;
+    const x1 = cx + Math.cos(a1) * rx;
+    const y1 = cy + Math.sin(a1) * ry;
+    const cxPt = cx + Math.cos(aMid) * (rx + fluff);
+    const cyPt = cy + Math.sin(aMid) * (ry + fluff * 0.72);
+    const x2 = cx + Math.cos(a2) * rx;
+    const y2 = cy + Math.sin(a2) * ry;
+    if (i === 0) pts.push(`M${x1.toFixed(1)},${y1.toFixed(1)}`);
+    pts.push(`Q${cxPt.toFixed(1)},${cyPt.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`);
+  }
+  pts.push("Z");
+  return pts.join(" ");
+}
+
+const OUTER_RUG_PATH = buildScallopedOvalPath(210, 62, 192, 46, 44, 4.6);
+const INNER_RUG_PATH = buildScallopedOvalPath(210, 61.5, 176, 38, 38, 2.4);
+
+/** Wide, roomy plush scalloped lavender oval rug stretching past mouse & lamp and behind Mitzu. */
+function FluffyLavenderRug() {
+  return (
+    <svg
+      viewBox="0 0 420 122"
+      aria-hidden
+      className="pointer-events-none absolute bottom-1 left-1/2 z-0 h-[106px] w-[108%] max-w-[424px] -translate-x-1/2 select-none overflow-visible sm:bottom-0.5 sm:h-[120px] sm:w-[110%]"
+    >
+      <defs>
+        <radialGradient id="rugPlushFill" cx="50%" cy="46%" r="54%">
+          <stop offset="0%" stopColor="#f4effd" />
+          <stop offset="68%" stopColor="#e6dcf8" />
+          <stop offset="100%" stopColor="#d3c3ef" />
+        </radialGradient>
+        <radialGradient id="rugInnerSheen" cx="50%" cy="42%" r="52%">
+          <stop offset="0%" stopColor="#fbf8ff" stopOpacity="0.86" />
+          <stop offset="100%" stopColor="#e6dcf8" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="rugShadowSoft" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#4a427a" stopOpacity="0.2" />
+          <stop offset="65%" stopColor="#4a427a" stopOpacity="0.08" />
+          <stop offset="100%" stopColor="#4a427a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* Subtle floor ambient shadow grounding the expanded fluffy rug onto the hero surface */}
+      <ellipse cx="210" cy="68" rx="196" ry="44" fill="rgba(74,66,122,0.10)" />
+      {/* Slight plush thickness edge for cozy carpet depth */}
+      <path d={OUTER_RUG_PATH} transform="translate(0, 3.8)" fill="#c7b5e8" />
+      {/* Main soft fuzzy scalloped lavender oval surface */}
+      <path d={OUTER_RUG_PATH} fill="url(#rugPlushFill)" stroke="#cab8eb" strokeWidth="1.2" />
+      {/* Inner woven plush ring */}
+      <path
+        d={INNER_RUG_PATH}
+        fill="url(#rugInnerSheen)"
+        stroke="#fffdfd"
+        strokeWidth="1.1"
+        strokeOpacity="0.68"
+        strokeDasharray="3.5 4.5"
+      />
+      {/* Feathered radial contact shadows neatly tucked under mouse, keyboard, and lamp base */}
+      <ellipse cx="80" cy="80" rx="28" ry="10" fill="url(#rugShadowSoft)" />
+      <ellipse cx="200" cy="82" rx="76" ry="14" fill="url(#rugShadowSoft)" />
+      <ellipse cx="350" cy="83" rx="24" ry="8.5" fill="url(#rugShadowSoft)" />
+    </svg>
+  );
+}
+
+/** Tall, graceful desk table lamp reaching up to Mitzu's tail crest with a draggable/clickable pull-cord. */
 function PullCordDeskLamp({
   lampOn,
   cordStretch,
@@ -102,21 +180,25 @@ function PullCordDeskLamp({
   onCordPointerUp: (e: ReactPointerEvent<HTMLButtonElement>) => void;
   onCordKeyActivate: () => void;
 }) {
-  const cordLen = 28 + cordStretch + (tugging ? 9 : 0);
+  const cordLen = 74 + cordStretch + (tugging ? 10 : 0);
 
   return (
-    <div className="relative mb-0.5 flex shrink-0 flex-col items-center">
-      {/* Soft warm light glow halo when lamp is on */}
+    <div className="pointer-events-none absolute -bottom-1 right-0 z-20 flex shrink-0 flex-col items-center sm:-bottom-1 sm:right-1">
+      {/* Soft warm light glow halo around the tall lampshade when on */}
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute -top-2 left-1/2 -z-10 size-16 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,222,138,0.65)_0%,rgba(255,232,175,0.22)_50%,transparent_76%)] transition-opacity duration-200",
+          "pointer-events-none absolute -top-1 left-1/2 -z-10 size-22 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,222,138,0.62)_0%,rgba(255,232,175,0.22)_52%,transparent_76%)] transition-opacity duration-200",
           lampOn ? "opacity-100" : "opacity-0",
         )}
       />
 
-      {/* Lamp SVG fixture */}
-      <svg viewBox="0 0 60 66" className="h-[62px] w-[56px] overflow-visible" aria-hidden>
+      {/* Tall Lamp SVG fixture rising just above Mitzu's fluffy tail crest */}
+      <svg
+        viewBox="0 0 64 162"
+        className="h-[150px] w-[58px] overflow-visible sm:h-[162px] sm:w-[62px]"
+        aria-hidden
+      >
         <defs>
           <linearGradient id="lampShadeOn" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#fffdf7" />
@@ -128,49 +210,51 @@ function PullCordDeskLamp({
             <stop offset="100%" stopColor="#b8b0cc" />
           </linearGradient>
           <linearGradient id="lampBeam" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="rgba(255,223,132,0.48)" />
+            <stop offset="0%" stopColor="rgba(255,223,132,0.46)" />
+            <stop offset="78%" stopColor="rgba(255,223,132,0.12)" />
             <stop offset="100%" stopColor="rgba(255,223,132,0)" />
           </linearGradient>
         </defs>
 
-        {/* Soft downward amber light cone */}
+        {/* Soft downward amber light cone reaching onto the lavender rug */}
         <polygon
-          points="10,27 42,27 54,58 -2,58"
+          points="12,32 52,32 68,155 -4,155"
           fill="url(#lampBeam)"
           className={cn("transition-opacity duration-200", lampOn ? "opacity-100" : "opacity-0")}
         />
 
-        {/* Slim plum stand & weighted round base */}
-        <rect x="24" y="26" width="4" height="31" rx="2" fill="#5e5480" />
-        <ellipse cx="26" cy="58" rx="14" ry="4.2" fill="#463e63" />
-        <ellipse cx="26" cy="56.5" rx="12" ry="3.2" fill="#6b618f" />
+        {/* Tall slim plum stand & weighted round base resting on the carpet */}
+        <rect x="30" y="31" width="4" height="122" rx="2" fill="#5e5480" />
+        <rect x="28.5" y="146" width="7" height="5" rx="2" fill="#534975" />
+        <ellipse cx="32" cy="155" rx="16.5" ry="4.6" fill="#463e63" />
+        <ellipse cx="32" cy="153.4" rx="14.5" ry="3.4" fill="#6b618f" />
 
-        {/* Little warm glowing bulb */}
+        {/* Warm glowing bulb tucked beneath shade */}
         <circle
-          cx="26"
-          cy="28"
-          r="5"
+          cx="32"
+          cy="33"
+          r="5.2"
           fill={lampOn ? "#fff5c2" : "#9d96b3"}
           className="transition-colors duration-200"
         />
 
         {/* Bell lampshade */}
         <path
-          d="M14 13 C14 7 38 7 38 13 L45 27 H7 Z"
+          d="M19 14 C19 7.5 45 7.5 45 14 L53 32 H11 Z"
           fill={lampOn ? "url(#lampShadeOn)" : "url(#lampShadeOff)"}
           stroke={lampOn ? "#d9c297" : "#8b82a5"}
           strokeWidth="1.2"
           strokeLinejoin="round"
         />
         {/* Little finial knob on top */}
-        <circle cx="26" cy="7.5" r="2.2" fill="#6b618f" />
+        <circle cx="32" cy="7.5" r="2.4" fill="#6b618f" />
 
-        {/* Pull cord hanging cleanly from right inner rim */}
+        {/* Long pull cord hanging cleanly from right inner rim */}
         <line
-          x1="36"
-          y1="27"
-          x2="36"
-          y2={27 + cordLen}
+          x1="43"
+          y1="32"
+          x2="43"
+          y2={32 + cordLen}
           stroke="#6b618f"
           strokeWidth="1.4"
           strokeLinecap="round"
@@ -178,9 +262,9 @@ function PullCordDeskLamp({
         />
         {/* Tiny pull bead handle */}
         <circle
-          cx="36"
-          cy={27 + cordLen}
-          r="3.6"
+          cx="43"
+          cy={32 + cordLen}
+          r="3.8"
           fill={lampOn ? "#e6a86a" : "#8f86ad"}
           stroke="#4b4368"
           strokeWidth="1"
@@ -203,7 +287,7 @@ function PullCordDeskLamp({
         }}
         aria-label="Pull desk lamp cord to turn off the light"
         title="Pull me!"
-        className="group/cord absolute -bottom-3 right-0 z-40 h-14 w-9 cursor-grab rounded-full focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
+        className="pointer-events-auto group/cord absolute right-[3px] top-[26px] z-40 h-[124px] w-8 cursor-grab rounded-full focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
       >
         <span className="sr-only">Pull desk lamp cord</span>
       </button>
@@ -502,7 +586,7 @@ export function TypingMitzu() {
   return (
     <div
       ref={stageRef}
-      className="fade-up relative mx-auto mt-6 w-full max-w-[344px] [animation-delay:0.26s]"
+      className="fade-up relative mx-auto mt-5 w-full max-w-[336px] [animation-delay:0.26s] sm:max-w-[366px]"
     >
       {/* Full-page dim blackout overlay when visitor pulls the lamp cord */}
       {mounted
@@ -518,13 +602,16 @@ export function TypingMitzu() {
           )
         : null}
 
-      <div className="group relative flex w-full flex-col items-center rounded-2xl px-2 pb-2 pt-1">
+      <div className="group relative flex w-full flex-col items-center rounded-2xl px-2 pb-9 pt-1 sm:pb-10">
+        {/* Soft fuzzy scalloped lavender oval rug sitting flat beneath Mitzu, mouse, keyboard & lamp */}
+        <FluffyLavenderRug />
+
         {/* Clickable calm natural Mitzu (rock-still head & body) */}
         <button
           type="button"
           onClick={triggerPetOrBurst}
           aria-label="Mitzu typing at her desk. Move cursor near to get her attention, or click her."
-          className="relative z-20 -mb-[30px] aspect-[448/498] w-[162px] cursor-pointer focus-visible:outline-2 focus-visible:outline-ring sm:w-[174px]"
+          className="relative z-10 -mb-[20px] aspect-[448/498] w-[146px] cursor-pointer focus-visible:outline-2 focus-visible:outline-ring sm:w-[158px]"
         >
           <svg
             viewBox="0 0 448 498"
@@ -600,23 +687,85 @@ export function TypingMitzu() {
             </g>
           </svg>
 
-          {/* Real blush-free face, dark lashes, crisp white whiskers, bowtie, daisy, tail & lower body */}
-          <img
-            src={natFaceUrl}
-            alt=""
-            width={448}
-            height={498}
-            draggable={false}
-            referrerPolicy="no-referrer"
-            className="pointer-events-none relative z-10 size-full select-none object-contain object-bottom"
-          />
+          {/* Real blush-free face, dark lashes, crisp white whiskers, bowtie, daisy, tail & hind paws;
+              static front-paw toes are softly masked so the single pair of animated paws merges cleanly */}
+          <svg
+            viewBox="0 0 448 498"
+            aria-hidden
+            className="pointer-events-none relative z-10 size-full select-none"
+          >
+            <defs>
+              <linearGradient id="frontPawFade" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="white" />
+                <stop offset="100%" stopColor="black" />
+              </linearGradient>
+              <mask id="mitzuFrontPawCutout">
+                <rect x="0" y="0" width="448" height="498" fill="white" />
+                {/* Mask left front-paw toes below wrist line (preserves left hind paw x=46..84) */}
+                <rect x="86" y="454" width="84" height="10" fill="url(#frontPawFade)" />
+                <rect x="86" y="463" width="84" height="36" fill="black" />
+                {/* Mask right front-paw toes below wrist line (preserves right hind paw x=276..304) */}
+                <rect x="184" y="454" width="84" height="10" fill="url(#frontPawFade)" />
+                <rect x="184" y="463" width="84" height="36" fill="black" />
+              </mask>
+            </defs>
+            <image
+              href={natFaceUrl}
+              x="0"
+              y="0"
+              width="448"
+              height="498"
+              preserveAspectRatio="xMidYMax meet"
+              mask="url(#mitzuFrontPawCutout)"
+            />
+          </svg>
+
+          {/* Very gentle smile lift & fine crisp whiskers locked 1:1 to Mitzu's 448×498 coordinate space */}
+          <svg
+            viewBox="0 0 448 498"
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"
+          >
+            {/* Subtle soft curved smile right along her natural lip crease */}
+            <path
+              d="M148 217 Q162 226.5 174.5 217.5 Q187 226.5 201 217"
+              fill="none"
+              stroke="#6d4f52"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeOpacity="0.6"
+            />
+            {/* Soft dark backing strokes so white whiskers remain crisp over the light hero surface */}
+            <g
+              fill="none"
+              stroke="rgba(78,69,98,0.22)"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+            >
+              <path d="M144 205 Q92 194 34 203" />
+              <path d="M143 211 Q88 208 22 225" />
+              <path d="M146 216 Q98 222 44 244" />
+              <path d="M204 205 Q256 194 316 203" />
+              <path d="M205 211 Q260 208 328 225" />
+              <path d="M202 216 Q250 222 304 244" />
+            </g>
+            {/* Fine crisp ivory-white foreground whiskers */}
+            <g fill="none" stroke="#fefdff" strokeWidth="1.25" strokeLinecap="round" strokeOpacity="0.92">
+              <path d="M144 205 Q92 194 34 203" />
+              <path d="M143 211 Q88 208 22 225" />
+              <path d="M146 216 Q98 222 44 244" />
+              <path d="M204 205 Q256 194 316 203" />
+              <path d="M205 211 Q260 208 328 225" />
+              <path d="M202 216 Q250 222 304 244" />
+            </g>
+          </svg>
 
           {/* Speech bubble for cursor attention OR funny lamp complaint */}
           <span
             role="status"
             aria-live="polite"
             className={cn(
-              "pointer-events-none absolute left-[78%] top-3 z-30 w-max max-w-[168px] -translate-x-1/4 rounded-xl border bg-card/98 px-2.5 py-1 text-center font-mono text-[10px] leading-snug shadow-sm transition-all duration-200 sm:left-[88%] sm:translate-x-0",
+              "pointer-events-none absolute left-[78%] top-3 z-30 w-max max-w-[160px] -translate-x-1/4 rounded-xl border bg-card/98 px-2.5 py-1 text-center font-mono text-[10px] leading-snug shadow-sm transition-all duration-200 sm:left-[88%] sm:translate-x-0",
               complaint
                 ? "border-primary/35 font-medium text-ink opacity-100"
                 : "border-border text-plum",
@@ -629,10 +778,43 @@ export function TypingMitzu() {
           </span>
         </button>
 
-        {/* Desk row: mouse pad (left) + 180° cat-facing keyboard (center) + pull-cord lamp (right) */}
-        <div className="relative z-30 flex w-full items-end justify-center gap-2 sm:gap-2.5">
+        {/* Single seamless pair of tapping front paws locked 1:1 to Mitzu's measured foreleg wrists */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-1 z-30 aspect-[448/498] w-[146px] -translate-x-1/2 sm:w-[158px]"
+        >
+          <img
+            src={natPawLeftUrl}
+            alt=""
+            draggable={false}
+            referrerPolicy="no-referrer"
+            className={cn(
+              "pointer-events-none absolute bottom-[0.4%] left-[19.4%] w-[17.4%] select-none object-contain drop-shadow-[0_2px_2px_rgba(22,19,40,0.16)] transition-transform duration-150",
+              isTyping &&
+                (turbo
+                  ? "animate-[paw-tap-l_0.36s_ease-in-out_infinite]"
+                  : "animate-[paw-tap-l_0.96s_ease-in-out_infinite]"),
+            )}
+          />
+          <img
+            src={natPawRightUrl}
+            alt=""
+            draggable={false}
+            referrerPolicy="no-referrer"
+            className={cn(
+              "pointer-events-none absolute bottom-[0.4%] left-[41.5%] w-[17.4%] select-none object-contain drop-shadow-[0_2px_2px_rgba(22,19,40,0.16)] transition-transform duration-150",
+              isTyping &&
+                (turbo
+                  ? "animate-[paw-tap-r_0.36s_ease-in-out_infinite]"
+                  : "animate-[paw-tap-r_0.96s_ease-in-out_infinite]"),
+            )}
+          />
+        </div>
+
+        {/* Desk row sitting inside the roomy lavender oval rug: mouse (left) + keyboard (center) + tall lamp (anchored right) */}
+        <div className="relative z-20 flex w-full items-end justify-center pr-[66px] sm:pr-[74px]">
           {/* Simple rounded mouse on a soft pastel pad */}
-          <div aria-hidden className="relative mb-2 flex shrink-0 flex-col items-center">
+          <div aria-hidden className="relative mb-1.5 mr-3 flex shrink-0 flex-col items-center sm:mr-4">
             <div className="relative flex h-5 w-10 items-center justify-center rounded-full border border-[#e6b9ae] bg-[#f4d4ca] shadow-[0_2.5px_0_#d8a496]">
               <span className="absolute left-1.5 top-1 size-1 rounded-full bg-[#8fb88f]" />
               <div className="relative -mt-2.5 h-6 w-4 rounded-[8px] border border-[#cfc9de] bg-[#faf9fd] shadow-[0_3px_5px_-2px_rgba(22,19,40,0.22)]">
@@ -643,33 +825,33 @@ export function TypingMitzu() {
           </div>
 
           {/* Cat-facing 180° mechanical keyboard with Mitzu's REAL fluffy paws ON TOP of the keys */}
-          <div aria-hidden className="relative shrink-0 pt-2">
+          <div aria-hidden className="relative shrink-0">
             {/* Popped floating keycaps */}
             {popups.map((popup) => (
               <span
                 key={popup.id}
                 style={{ left: `${popup.xPct}%` }}
-                className="pointer-events-none absolute -top-2 z-40 grid size-5.5 place-items-center rounded-md border border-[#cfc9de] bg-[#fafafc] font-mono text-[10px] font-semibold text-ink shadow-[0_2px_0_#cbc5de,0_6px_12px_-4px_rgba(22,19,40,0.22)] motion-safe:animate-[key-pop_0.84s_ease-out_forwards]"
+                className="pointer-events-none absolute -top-4 z-40 grid size-5.5 place-items-center rounded-md border border-[#cfc9de] bg-[#fafafc] font-mono text-[10px] font-semibold text-ink shadow-[0_2px_0_#cbc5de,0_6px_12px_-4px_rgba(22,19,40,0.22)] motion-safe:animate-[key-pop_0.84s_ease-out_forwards]"
               >
                 {popup.label}
               </span>
             ))}
 
             {/* Keyboard chassis tilted away toward Mitzu (spacebar row at top nearest her!) */}
-            <div className="relative [perspective:320px]">
+            <div className="relative [perspective:300px]">
               <div
-                className="relative flex flex-col gap-[3px] rounded-xl border border-[#2d2742] bg-[#433c5d] p-1.5 pb-2 shadow-[0_6px_0_#2a243d,0_12px_20px_-10px_rgba(22,19,40,0.38)]"
+                className="relative flex flex-col gap-[2.5px] rounded-xl border border-[#2d2742] bg-[#433c5d] p-1.5 pb-1.5 shadow-[0_5px_0_#2a243d,0_10px_16px_-8px_rgba(22,19,40,0.34)]"
                 style={{ transform: "rotateX(40deg)", transformOrigin: "bottom center" }}
               >
                 {CAT_FACING_KEY_ROWS.map((row, rIdx) => (
-                  <div key={rIdx} className="flex items-center justify-center gap-[3px]">
+                  <div key={rIdx} className="flex items-center justify-center gap-[2.5px]">
                     {row.map((key, cIdx) => {
                       const pressed = isTyping && activeKey?.row === rIdx && activeKey?.col === cIdx;
                       return (
                         <span
                           key={cIdx}
                           className={cn(
-                            "h-2.5 rounded-[3px] transition-transform duration-100",
+                            "h-[9px] rounded-[3px] transition-transform duration-100",
                             key.w,
                             key.accent === "amber"
                               ? "bg-[#e8be6a] shadow-[0_1.5px_0_#bd923f]"
@@ -686,34 +868,6 @@ export function TypingMitzu() {
                   </div>
                 ))}
               </div>
-
-              {/* Foreground real fluffy front paws resting clearly ON TOP of the upper key rows */}
-              <img
-                src={natPawLeftUrl}
-                alt=""
-                draggable={false}
-                referrerPolicy="no-referrer"
-                className={cn(
-                  "pointer-events-none absolute -top-[1px] left-[22%] z-30 w-[19.5%] select-none object-contain drop-shadow-[0_4px_4px_rgba(22,19,40,0.3)] transition-transform duration-150",
-                  isTyping &&
-                    (turbo
-                      ? "animate-[paw-tap-l_0.36s_ease-in-out_infinite]"
-                      : "animate-[paw-tap-l_0.96s_ease-in-out_infinite]"),
-                )}
-              />
-              <img
-                src={natPawRightUrl}
-                alt=""
-                draggable={false}
-                referrerPolicy="no-referrer"
-                className={cn(
-                  "pointer-events-none absolute -top-[1px] left-[54%] z-30 w-[19.5%] select-none object-contain drop-shadow-[0_4px_4px_rgba(22,19,40,0.3)] transition-transform duration-150",
-                  isTyping &&
-                    (turbo
-                      ? "animate-[paw-tap-r_0.36s_ease-in-out_infinite]"
-                      : "animate-[paw-tap-r_0.96s_ease-in-out_infinite]"),
-                )}
-              />
             </div>
           </div>
 
@@ -729,6 +883,11 @@ export function TypingMitzu() {
           />
         </div>
       </div>
+
+      {/* Centered italic caption tucked snugly just below the scalloped lavender rug edge */}
+      <p className="-mt-0.5 text-center text-[10px] italic font-medium leading-snug tracking-[0.01em] text-plum/85 sm:text-[10.5px]">
+        Pull the string to interrupt her!
+      </p>
     </div>
   );
 }

@@ -286,12 +286,12 @@
   75% { transform: translateY(-2.5px) rotate(0.6deg); }
 }
 @keyframes paw-tap-l {
-  0%, 42%, 100% { transform: translateY(-3.5px) rotate(-2deg); }
-  18%, 28% { transform: translateY(2.5px) rotate(0deg); }
+  0%, 42%, 100% { transform: translateY(-1.2px) rotate(-1.2deg); }
+  18%, 28% { transform: translateY(2.2px) rotate(0deg); }
 }
 @keyframes paw-tap-r {
-  0%, 52%, 100% { transform: translateY(-3.5px) rotate(2deg); }
-  68%, 78% { transform: translateY(2.5px) rotate(0deg); }
+  0%, 52%, 100% { transform: translateY(-1.2px) rotate(1.2deg); }
+  68%, 78% { transform: translateY(2.2px) rotate(0deg); }
 }
 @keyframes key-pop {
   0% { opacity: 0; transform: translate(-50%, 6px) scale(0.75); }
