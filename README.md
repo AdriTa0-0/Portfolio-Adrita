@@ -1,5 +1,5 @@
 # Adrita Guha | Portfolio
-## Curious. Creative. Always Building.
+#### Curious. Creative. Always Building.
 
 **Designed and developed by Adrita Guha**
 
@@ -9,7 +9,7 @@ A minimalist, interactive portfolio that brings together my projects, research, 
 
 ---
 
-## 📖 1. Project Overview
+## Project Overview
 
 A résumé can list what someone has done, but it rarely shows who they are. I wanted a space that does both.
 
@@ -36,24 +36,13 @@ I'm an undergraduate Computer Science student at Asian University for Women (AUW
 
 ## Key Features
 
-### Mitzu, the Cat Companion
-An animated cat, named after my own, who walks, climbs, sits and naps around the page.
-
-### Playable Chess
-Play against the computer, swap sides, undo a move or start a new game.
-
-### 3D Travel Globe
-Drag and spin a globe with pinned destinations.
-
-### Interactive Galleries
-Drag or swipe through design work and click any piece to zoom in.
-
-### Sticky Notes
-A playful wall of to-dos, deadlines and favourite lines.
-
-### Responsive Design
-Built to work across desktop and mobile screens.
-
+- **Mitzu, the Cat Companion:** An animated cat, named after my own, who walks, climbs, sits and naps around the page.
+- **Playable Chess:** Play against the computer, swap sides, undo a move or start a new game.
+- **3D Travel Globe:** Drag and spin a globe with pinned destinations.
+- **Interactive Galleries:** Drag or swipe through design work and click any piece to zoom in.
+- **Sticky Notes:** A playful wall of to-dos, deadlines and favourite lines.
+- **Responsive Design:** Built to work across desktop and mobile screens.
+  
 ---
 
 ## Featured Work
