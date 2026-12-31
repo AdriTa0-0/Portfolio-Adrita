@@ -1,229 +1,555 @@
-import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
-import { Award, Medal, Palette, Plane, Trophy } from "lucide-react";
-import { useRef, useState } from "react";
-import { achievements, experience, interests, leadership, type Achievement } from "@/content/portfolio";
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowUpRight, Palette } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import {
+  achievements,
+  experience,
+  interests,
+  leadership,
+  type Achievement,
+  type ExtracurricularItem,
+} from "@/content/portfolio";
 import { cn } from "@/lib/utils";
 import { Reveal, Section, SectionHeading } from "./primitives";
-import { usePending, useSound } from "./providers";
+import { isLocalCertificateUrl, useCertificatePreview, usePending, useSound } from "./providers";
+import { StickyNoteWall } from "./StickyNoteWall";
+
+const TravelGlobe3D = lazy(() =>
+  import("./TravelGlobe3D").then((mod) => ({ default: mod.TravelGlobe3D })),
+);
+
+const TIMELINE_WAVE_PATH =
+  "M16 0 C 26 60, 6 120, 16 180 S 6 300, 16 360 S 26 480, 16 540 S 6 660, 16 720 S 26 840, 16 900";
+
+function TimelineDot({
+  reduce,
+  delay = 0,
+  duration = 3,
+  peak = 1.24,
+  className,
+}: {
+  reduce: boolean;
+  delay?: number;
+  duration?: number;
+  peak?: number;
+  className: string;
+}) {
+  if (reduce) {
+    return <span aria-hidden className={className} />;
+  }
+  return (
+    <motion.span
+      aria-hidden
+      animate={{ scale: [1, peak, 1] }}
+      transition={{ duration, delay, repeat: Infinity, ease: "easeInOut" }}
+      className={className}
+    />
+  );
+}
 
 export function Experience() {
-  const list = useRef<HTMLOListElement>(null);
-  const { scrollYProgress } = useScroll({ target: list, offset: ["start 75%", "end 55%"] });
-  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 24 });
+  const reduce = useReducedMotion() ?? false;
 
   return (
-    <Section id="experience">
-      <SectionHeading index="06" eyebrow="Experience" title={experience.heading} />
-      <ol ref={list} className="relative mt-16 space-y-6 pl-10 sm:pl-0">
-        <span className="absolute bottom-0 left-3 top-0 w-px bg-border sm:left-1/2" aria-hidden />
-        <motion.span
-          className="absolute bottom-0 left-3 top-0 w-px origin-top bg-primary sm:left-1/2"
-          style={{ scaleY: progress }}
+    <Section id="experience" className="py-16 sm:py-24">
+      <SectionHeading index="01" eyebrow="Experience" title={experience.heading} />
+
+      {/* Split layout: wavy vertical timeline on the left + casual pastel sticky note wall on the right */}
+      <div className="mt-12 grid items-start gap-12 lg:grid-cols-12 lg:gap-10">
+        <div className="relative min-w-0 lg:col-span-7">
+        {/* Continuous flowing SVG wave rail */}
+        <svg
           aria-hidden
-        />
-        {experience.items.map((item, index) => {
-          const right = index % 2 === 1;
-          return (
-            <li key={`${item.year}-${item.role}-${item.detail ?? ""}`} className="relative sm:grid sm:grid-cols-2 sm:gap-16">
-              <span
-                className="absolute -left-10 top-7 grid size-6 place-items-center rounded-full border border-primary bg-background sm:left-1/2 sm:-translate-x-1/2"
-                aria-hidden
-              >
-                <span className="size-2 rounded-full bg-primary" />
-              </span>
-              <Reveal className={cn(right && "sm:col-start-2")} y={20}>
-                <article
-                  tabIndex={0}
-                  className={cn(
-                    "group rounded-3xl border border-border bg-card p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary hover:shadow-soft focus-visible:border-primary sm:p-8",
-                    !right && "sm:text-right",
-                  )}
-                >
-                  <p className="font-display text-5xl italic leading-none text-lavender transition-colors duration-300 group-hover:text-primary">
-                    {item.year}
-                  </p>
-                  <h3 className="mt-4 font-display text-2xl text-ink">{item.role}</h3>
-                  {item.detail ? <p className="mt-1 text-lg text-muted-foreground">{item.detail}</p> : null}
-                </article>
-              </Reveal>
-            </li>
-          );
-        })}
-      </ol>
-    </Section>
-  );
-}
+          viewBox="0 0 32 900"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute bottom-5 left-0 top-3 h-[calc(100%-2rem)] w-8 overflow-visible sm:left-1"
+        >
+          <path
+            d={TIMELINE_WAVE_PATH}
+            fill="none"
+            stroke="var(--border)"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+          {reduce ? null : (
+            <motion.path
+              d={TIMELINE_WAVE_PATH}
+              fill="none"
+              stroke="var(--primary)"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeOpacity="0.65"
+              vectorEffect="non-scaling-stroke"
+              strokeDasharray="72 188"
+              initial={false}
+              animate={{ strokeDashoffset: [260, 0] }}
+              transition={{ duration: 4.8, repeat: Infinity, ease: "linear" }}
+            />
+          )}
+        </svg>
 
-const filters = [
-  { key: "all", label: "All" },
-  { key: "now", label: "Ongoing" },
-  { key: "past", label: "Earlier" },
-] as const;
+        <div className="space-y-10">
+          {/* Larger clear italic sub-label above Teaching Assistant */}
+          <p className="relative pl-12 font-display text-lg font-medium italic tracking-wide text-plum sm:pl-16 sm:text-xl">
+            <TimelineDot
+              reduce={reduce}
+              duration={3.2}
+              peak={1.28}
+              className="absolute left-[10px] top-1/2 size-3 -translate-y-1/2 rounded-full bg-primary shadow-xs sm:left-[14px]"
+            />
+            {experience.universityLabel}
+          </p>
 
-export function Leadership() {
-  const { pop } = useSound();
-  const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
-  const items = leadership.items.filter((item) => (filter === "all" ? true : filter === "now" ? item.ongoing : !item.ongoing));
+          {experience.groups.map((group, groupIndex) => (
+            <Reveal key={`${group.role}-${group.organization}`} delay={0.07 * groupIndex}>
+              <div className="relative pl-12 sm:pl-16">
+                {/* Role node */}
+                <div className="group/role relative rounded-2xl border border-border bg-card p-5 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-lavender hover:bg-lavender-soft/85 hover:shadow-lift sm:p-6">
+                  <TimelineDot
+                    reduce={reduce}
+                    duration={3.4}
+                    delay={groupIndex * 0.65}
+                    peak={1.18}
+                    className="absolute -left-[40px] top-7 size-4 rounded-full border-[3px] border-primary bg-background shadow-xs transition-colors duration-200 group-hover/role:bg-lavender sm:-left-[52px]"
+                  />
+                  <h3 className="font-display text-2xl font-medium leading-snug text-ink transition-colors duration-200 group-hover/role:text-primary">
+                    {group.role}
+                  </h3>
+                  <p className="mt-1 font-mono text-xs text-plum">{group.organization}</p>
+                </div>
 
-  return (
-    <Section id="leadership" className="bg-lavender-soft">
-      <div className="flex flex-wrap items-end justify-between gap-8">
-        <SectionHeading index="07" eyebrow="Leadership & community" title={leadership.heading} />
-        <div role="group" aria-label="Filter roles" className="flex gap-1 rounded-full bg-background p-1">
-          {filters.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              aria-pressed={filter === option.key}
-              onClick={() => {
-                setFilter(option.key);
-                pop();
-              }}
-              className={cn(
-                "rounded-full px-4 py-2 text-sm font-medium transition-colors",
-                filter === option.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-ink",
-              )}
-            >
-              {option.label}
-            </button>
+                {/* Connected entry nodes */}
+                <ul className="mt-3 space-y-2.5">
+                  {group.entries.map((entry, entryIndex) => (
+                    <li
+                      key={`${entry.label}-${entry.period}`}
+                      className="group/node relative flex flex-col gap-1 rounded-xl border border-transparent bg-background px-4 py-3.5 transition-all duration-200 hover:translate-x-1 hover:border-lavender hover:bg-lavender-soft sm:flex-row sm:items-baseline sm:justify-between sm:gap-6 sm:px-5"
+                    >
+                      <span
+                        aria-hidden
+                        className="absolute -left-[26px] top-1/2 h-px w-5 -translate-y-1/2 bg-border transition-colors duration-200 group-hover/node:bg-primary/65 sm:-left-[34px] sm:w-6"
+                      />
+                      <TimelineDot
+                        reduce={reduce}
+                        duration={2.8}
+                        delay={(groupIndex * 2 + entryIndex) * 0.35}
+                        peak={1.25}
+                        className="absolute -left-[37px] top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-plum/55 bg-background transition-colors duration-200 group-hover/node:border-primary group-hover/node:bg-lavender sm:-left-[49px]"
+                      />
+                      <p className="text-base font-medium text-ink transition-colors duration-200 group-hover/node:text-primary">
+                        {entry.label}
+                      </p>
+                      <p className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground transition-colors duration-200 group-hover/node:text-ink">
+                        {entry.period}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Reveal>
           ))}
+
+          {/* Beyond the Classroom — matching larger clear italic timeline label */}
+          <Reveal delay={0.14} className="pt-2">
+            <p className="relative pl-12 font-display text-lg font-medium italic tracking-wide text-plum sm:pl-16 sm:text-xl">
+              <TimelineDot
+                reduce={reduce}
+                duration={3.2}
+                delay={1.2}
+                peak={1.28}
+                className="absolute left-[10px] top-1/2 size-3 -translate-y-1/2 rounded-full bg-primary shadow-xs sm:left-[14px]"
+              />
+              {experience.beyondClassroom.heading}
+            </p>
+
+            <div className="relative mt-4 pl-12 sm:pl-16">
+              <ul className="space-y-2.5">
+                {experience.beyondClassroom.entries.map((entry, entryIndex) => (
+                  <li
+                    key={`${entry.label}-${entry.period}`}
+                    className="group/node relative flex flex-col gap-1 rounded-xl border border-transparent bg-background px-4 py-3.5 transition-all duration-200 hover:translate-x-1 hover:border-lavender hover:bg-lavender-soft sm:flex-row sm:items-baseline sm:justify-between sm:gap-6 sm:px-5"
+                  >
+                    <span
+                      aria-hidden
+                      className="absolute -left-[26px] top-1/2 h-px w-5 -translate-y-1/2 bg-border transition-colors duration-200 group-hover/node:bg-primary/65 sm:-left-[34px] sm:w-6"
+                    />
+                    <TimelineDot
+                      reduce={reduce}
+                      duration={2.8}
+                      delay={entryIndex * 0.35}
+                      peak={1.25}
+                      className="absolute -left-[37px] top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-plum/55 bg-background transition-colors duration-200 group-hover/node:border-primary group-hover/node:bg-lavender sm:-left-[49px]"
+                    />
+                    <p className="text-base font-medium text-ink transition-colors duration-200 group-hover/node:text-primary">
+                      {entry.label}
+                    </p>
+                    <p className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground transition-colors duration-200 group-hover/node:text-ink">
+                      {entry.period}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Reveal>
+        </div>
+        </div>
+
+        <div className="lg:col-span-5">
+          <StickyNoteWall />
         </div>
       </div>
-
-      <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <AnimatePresence mode="popLayout">
-          {items.map((item) => (
-            <motion.li
-              key={`${item.org}-${item.role}`}
-              layout
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.94 }}
-              transition={{ duration: 0.3 }}
-              whileHover={{ y: -6 }}
-              className="flex min-h-52 flex-col justify-between rounded-3xl bg-background p-6 shadow-soft"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">{item.period}</p>
-                {item.ongoing ? (
-                  <span className="flex items-center gap-1.5 rounded-full bg-sky-soft px-2.5 py-1 text-xs text-secondary-foreground">
-                    <span className="size-1.5 rounded-full bg-primary" aria-hidden /> Now
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-8">
-                <h3 className="font-display text-2xl leading-tight text-ink">{item.role}</h3>
-                <p className="mt-1 text-muted-foreground">{item.org}</p>
-              </div>
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
     </Section>
   );
 }
 
-function CertificateButton({ item, inverted = false }: { item: Achievement; inverted?: boolean }) {
+function AchievementCertificateLink({ item }: { item: Achievement }) {
   const showPending = usePending();
-  const className = cn(
-    "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
-    inverted ? "border-primary-foreground/40 hover:bg-primary-foreground/10" : "border-primary/25 text-ink hover:bg-lavender-soft",
-  );
+  const showCertificate = useCertificatePreview();
+  const className =
+    "mt-2.5 inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium text-primary underline-offset-4 transition-colors hover:text-ink hover:underline";
   return item.certificateUrl ? (
-    <a href={item.certificateUrl} target="_blank" rel="noreferrer" className={className} aria-label={`View certificate: ${item.title} (opens in a new tab)`}>
-      <Award className="size-4" /> View Certificate
-    </a>
+    isLocalCertificateUrl(item.certificateUrl) ? (
+      <button
+        type="button"
+        className={className}
+        aria-label={`View certificate: ${item.badge} — ${item.detail}`}
+        onClick={() =>
+          showCertificate({
+            title: `${item.badge} — ${item.detail}`,
+            url: item.certificateUrl!,
+          })
+        }
+      >
+        View certificate <ArrowUpRight className="size-3.5" aria-hidden />
+      </button>
+    ) : (
+      <a
+        href={item.certificateUrl}
+        target="_blank"
+        rel="noreferrer"
+        className={className}
+        aria-label={`View certificate: ${item.badge} — ${item.detail} (opens in a new tab)`}
+      >
+        View certificate <ArrowUpRight className="size-3.5" aria-hidden />
+      </a>
+    )
   ) : (
     <button
       type="button"
       className={className}
-      aria-label={`View certificate: ${item.title}`}
-      onClick={() => showPending({ title: "Certificate on its way", body: `The certificate for ${item.title} hasn't been uploaded yet. It will open here once it is.` })}
+      aria-label={`View certificate: ${item.badge} — ${item.detail}`}
+      onClick={() =>
+        showPending({
+          title: "Certificate link on its way",
+          body: `The certificate for ${item.badge} (${item.detail}) hasn't been added yet. It will open in a new tab once added.`,
+        })
+      }
     >
-      <Award className="size-4" /> View Certificate
+      View certificate <ArrowUpRight className="size-3.5" aria-hidden />
     </button>
   );
 }
 
 export function Achievements() {
-  const prominent = achievements.items.filter((item) => item.prominent);
-  const others = achievements.items.filter((item) => !item.prominent);
-
   return (
-    <Section id="achievements">
-      <SectionHeading index="08" eyebrow="Achievements" title={achievements.heading} subtitle={achievements.subtitle} />
-      <div className="mt-14 grid gap-5 lg:grid-cols-2">
-        {prominent.map((item, index) => {
-          const inverted = index === 0;
-          const Icon = inverted ? Trophy : Medal;
+    <Section id="achievements" className="py-16 sm:py-24">
+      <SectionHeading
+        index="03"
+        eyebrow="Achievements"
+        title={achievements.heading}
+        subtitle={achievements.subtitle}
+      />
+
+      {/* Photo Story layout: compact centered alternating rows (220×150 non-clickable photos) */}
+      <ul className="mx-auto mt-12 flex max-w-[850px] flex-col gap-8">
+        {achievements.items.map((item, index) => {
+          const reversed = index % 2 === 1;
           return (
-            <Reveal key={item.title} delay={0.1 * index}>
-              <article
-                className={cn(
-                  "grain relative flex h-full min-h-80 flex-col justify-between overflow-hidden rounded-[2.5rem] p-8 sm:p-10",
-                  inverted ? "bg-primary text-primary-foreground" : "bg-sky text-ink",
-                )}
-              >
-                <Icon className="relative size-12 transition-transform duration-700 hover:rotate-[360deg]" aria-hidden />
-                <div className="relative mt-12">
-                  <p className="font-display text-5xl italic leading-none sm:text-6xl">{item.lines[0]?.replace(/\.$/, "")}</p>
-                  <h3 className="mt-4 text-xl font-medium">{item.title}</h3>
-                  <div className="mt-6">
-                    <CertificateButton item={item} inverted={inverted} />
+            <li key={`${item.badge}-${item.detail}`}>
+              <Reveal delay={0.06 * index}>
+                <article
+                  className={cn(
+                    "group flex flex-col items-center gap-5 text-center md:flex-row md:items-center md:justify-center md:gap-5 md:text-left",
+                    reversed && "md:flex-row-reverse md:text-right",
+                  )}
+                >
+                  {/* 220×150 image frame — subtle hover zoom only, no click popup */}
+                  <div className="h-[150px] w-[220px] shrink-0 overflow-hidden rounded-[12px] border border-[#E2DFF0] bg-mist/40 shadow-[0_6px_16px_rgba(80,70,130,0.08)]">
+                    {item.photoUrl ? (
+                      <img
+                        src={item.photoUrl}
+                        alt={`${item.badge} — ${item.detail}`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className={cn(
+                          "size-full object-cover transition-transform duration-300 ease-out group-hover:scale-105",
+                          item.photoPosition ?? "object-center",
+                        )}
+                      />
+                    ) : null}
                   </div>
-                </div>
-              </article>
-            </Reveal>
+
+                  {/* Text block capped at 360px, right-aligned on reversed rows */}
+                  <div
+                    className={cn(
+                      "flex max-w-[360px] flex-col items-center md:items-start",
+                      reversed && "md:items-end",
+                    )}
+                  >
+                    <h3 className="font-display text-3xl font-medium leading-tight text-primary">
+                      {item.badge}
+                    </h3>
+                    <p className="mt-1.5 text-[0.98rem] font-medium leading-snug text-ink">
+                      {item.detail}
+                    </p>
+                    {item.subtitle ? (
+                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                        {item.subtitle}
+                      </p>
+                    ) : null}
+                    <AchievementCertificateLink item={item} />
+                  </div>
+                </article>
+              </Reveal>
+            </li>
           );
         })}
+      </ul>
+    </Section>
+  );
+}
+
+function ExtracurricularCertificateLink({ item }: { item: ExtracurricularItem }) {
+  const showPending = usePending();
+  const showCertificate = useCertificatePreview();
+  const className =
+    "mt-2 inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium text-primary underline-offset-4 transition-colors hover:text-ink hover:underline";
+  return item.certificateUrl ? (
+    isLocalCertificateUrl(item.certificateUrl) ? (
+      <button
+        type="button"
+        className={className}
+        aria-label={`Certificate: ${item.title}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          showCertificate({
+            title: `${item.title} (${item.role} · ${item.year})`,
+            url: item.certificateUrl!,
+          });
+        }}
+      >
+        Certificate <ArrowUpRight className="size-3.5" aria-hidden />
+      </button>
+    ) : (
+      <a
+        href={item.certificateUrl}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(event) => event.stopPropagation()}
+        className={className}
+        aria-label={`Certificate: ${item.title} (opens in a new tab)`}
+      >
+        Certificate <ArrowUpRight className="size-3.5" aria-hidden />
+      </a>
+    )
+  ) : (
+    <button
+      type="button"
+      className={className}
+      onClick={(event) => {
+        event.stopPropagation();
+        showPending({
+          title: "Certificate link on its way",
+          body: `The certificate link for ${item.title} hasn't been added yet. It will open in a new tab once added.`,
+        });
+      }}
+    >
+      Certificate <ArrowUpRight className="size-3.5" aria-hidden />
+    </button>
+  );
+}
+
+export function Leadership() {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [tappedId, setTappedId] = useState<string | null>(null);
+
+  return (
+    <Section id="leadership" className="bg-lavender-soft/60 py-16 sm:py-24">
+      <div className="max-w-3xl">
+        <p className="eyebrow flex items-center gap-3">
+          <span>07</span>
+          <span className="h-px w-8 bg-plum/50" aria-hidden />
+          <span>Involvement</span>
+        </p>
+        <h2 className="mt-4 font-display text-4xl font-medium leading-[1.08] tracking-tight text-ink sm:text-5xl">
+          {leadership.heading}
+        </h2>
+        <p className="mt-3 text-sm text-muted-foreground">
+          <span className="hidden [@media(hover:hover)]:inline">{leadership.hintPointer}</span>
+          <span className="inline [@media(hover:hover)]:hidden">{leadership.hintTouch}</span>
+        </p>
       </div>
-      <ul className="mt-5 grid gap-5 sm:grid-cols-2">
-        {others.map((item, index) => (
-          <li key={item.title}>
-            <Reveal delay={0.06 * index} className="h-full">
-              <article className="flex h-full flex-col justify-between gap-6 rounded-3xl border border-border bg-card p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-soft">
-                <div>
-                  <h3 className="font-display text-2xl leading-tight text-ink">{item.title}</h3>
-                  {item.lines.map((line) => (
-                    <p key={line} className="mt-1.5 text-muted-foreground">{line}</p>
-                  ))}
+
+      {/* Big Type List with hairline dividers and fixed-slot zero-jump photo reveal */}
+      <ul className="mt-10 divide-y divide-border/80 border-y border-border/80">
+        {leadership.items.map((item, index) => {
+          const hasPhoto = Boolean(item.photoUrl);
+          const isActive =
+            hasPhoto && (hoveredId === item.id || focusedId === item.id || tappedId === item.id);
+          const tilt = item.tiltDeg ?? 2;
+
+          return (
+            <li
+              key={item.id}
+              onMouseEnter={() => {
+                if (hasPhoto) setHoveredId(item.id);
+              }}
+              onMouseLeave={() => {
+                if (hoveredId === item.id) setHoveredId(null);
+              }}
+              onFocus={() => {
+                if (hasPhoto) setFocusedId(item.id);
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  if (focusedId === item.id) setFocusedId(null);
+                }
+              }}
+              onClick={() => {
+                if (!hasPhoto) return;
+                setTappedId((prev) => (prev === item.id ? null : item.id));
+              }}
+              tabIndex={hasPhoto ? 0 : undefined}
+              className={cn(
+                "group relative flex min-h-[126px] flex-col justify-center py-5 transition-colors duration-200 focus-visible:outline-hidden sm:flex-row sm:items-center sm:justify-between sm:gap-6",
+                hasPhoto && "cursor-pointer",
+              )}
+            >
+              <Reveal delay={0.04 * index} className="min-w-0 flex-1">
+                <h3
+                  className={cn(
+                    "font-display text-[1.75rem] font-normal leading-tight text-ink transition-all duration-300 ease-out",
+                    isActive && "translate-x-[10px] text-primary",
+                    hasPhoto && "group-hover:translate-x-[10px] group-hover:text-primary",
+                  )}
+                >
+                  {item.title}
+                </h3>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  {item.role} <span aria-hidden>·</span> {item.year}
+                </p>
+                <ExtracurricularCertificateLink item={item} />
+              </Reveal>
+
+              {/* Reserved fixed 160×110 photo slot ONLY on rows with an assigned photo (zero jump) */}
+              {hasPhoto && item.photoUrl ? (
+                <div className="mt-4 hidden h-[110px] w-[160px] shrink-0 items-center justify-center sm:mt-0 sm:flex">
+                  <div
+                    style={{
+                      transform: isActive
+                        ? `rotate(${tilt}deg) scale(1)`
+                        : `rotate(${tilt * 0.4}deg) scale(0.94)`,
+                    }}
+                    className={cn(
+                      "h-[110px] w-[160px] overflow-hidden rounded-[12px] border border-[#E2DFF0] bg-card shadow-[0_10px_24px_rgba(80,70,130,0.14)] transition-all duration-300 ease-out",
+                      isActive ? "opacity-100" : "pointer-events-none opacity-0",
+                    )}
+                  >
+                    <img
+                      src={item.photoUrl}
+                      alt={`${item.title} — ${item.role} ${item.year}`}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className={cn("size-full object-cover", item.photoPosition ?? "object-center")}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <CertificateButton item={item} />
+              ) : null}
+
+              {/* Compact mobile reveal on tap — smooth expand only when tapped on small screens */}
+              {hasPhoto && item.photoUrl && tappedId === item.id ? (
+                <div className="mt-4 sm:hidden">
+                  <div
+                    style={{ transform: `rotate(${tilt * 0.7}deg)` }}
+                    className="h-[110px] w-[160px] overflow-hidden rounded-[12px] border border-[#E2DFF0] bg-card shadow-[0_10px_24px_rgba(80,70,130,0.14)]"
+                  >
+                    <img
+                      src={item.photoUrl}
+                      alt={`${item.title} — ${item.role} ${item.year}`}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className={cn("size-full object-cover", item.photoPosition ?? "object-center")}
+                    />
+                  </div>
                 </div>
-              </article>
-            </Reveal>
-          </li>
-        ))}
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </Section>
   );
 }
 
 const BOARD = 5;
-const KNIGHT_STEPS: Array<[number, number]> = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+const KNIGHT_STEPS: Array<[number, number]> = [
+  [1, 2],
+  [2, 1],
+  [-1, 2],
+  [-2, 1],
+  [1, -2],
+  [2, -1],
+  [-1, -2],
+  [-2, -1],
+];
 
 function ChessTile() {
+  const reduce = useReducedMotion() ?? false;
   const { pop } = useSound();
   const [knight, setKnight] = useState({ row: 2, col: 2 });
-  const moves = KNIGHT_STEPS.map(([dr, dc]) => ({ row: knight.row + dr, col: knight.col + dc })).filter(
-    (square) => square.row >= 0 && square.row < BOARD && square.col >= 0 && square.col < BOARD,
-  );
+
+  const getMoves = (pos: { row: number; col: number }) =>
+    KNIGHT_STEPS.map(([dr, dc]) => ({ row: pos.row + dr, col: pos.col + dc })).filter(
+      (square) => square.row >= 0 && square.row < BOARD && square.col >= 0 && square.col < BOARD,
+    );
+
+  // Knight hops automatically from square to square.
+  useEffect(() => {
+    if (reduce) return;
+    const id = window.setInterval(() => {
+      setKnight((prev) => {
+        const choices = getMoves(prev);
+        return choices[Math.floor(Math.random() * choices.length)] ?? prev;
+      });
+    }, 1450);
+    return () => window.clearInterval(id);
+  }, [reduce]);
+
+  const moves = getMoves(knight);
   const hop = () => {
     const next = moves[Math.floor(Math.random() * moves.length)];
     if (next) setKnight(next);
     pop();
   };
+
   return (
-    <button type="button" onClick={hop} aria-label="Chess. Press to move the knight." className="group block w-full rounded-[2rem] bg-lavender-soft p-7 text-left">
-      <div className="relative mx-auto grid aspect-square w-full max-w-56 grid-cols-5 overflow-hidden rounded-2xl border border-primary/20">
+    <button
+      type="button"
+      onClick={hop}
+      aria-label="Playing Chess. Knight moves automatically; press to hop now."
+      className="group flex h-full w-full flex-col justify-between rounded-[2rem] bg-lavender-soft p-7 text-left transition-transform duration-300 hover:-translate-y-1.5"
+    >
+      <div className="relative mx-auto grid aspect-square w-full max-w-[16.5rem] grid-cols-5 overflow-hidden rounded-2xl border border-primary/20">
         {Array.from({ length: BOARD * BOARD }, (_, i) => {
           const row = Math.floor(i / BOARD);
           const col = i % BOARD;
           const reachable = moves.some((square) => square.row === row && square.col === col);
           return (
             <span key={i} className={cn("relative", (row + col) % 2 === 0 ? "bg-background" : "bg-lavender")}>
-              {reachable ? <span className="absolute inset-0 m-auto size-2 rounded-full bg-primary/40 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" /> : null}
+              {reachable ? (
+                <span className="absolute inset-0 m-auto size-2 rounded-full bg-primary/35 transition-opacity group-hover:opacity-100" />
+              ) : null}
             </span>
           );
         })}
@@ -236,59 +562,78 @@ function ChessTile() {
           ♞
         </motion.span>
       </div>
-      <h3 className="mt-7 font-display text-3xl text-ink">Chess</h3>
-      <p className="mt-1 font-mono text-xs text-muted-foreground">tap to move the knight</p>
+      <div className="mt-7">
+        <h3 className="font-display text-3xl text-ink">Playing Chess</h3>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">auto-playing knight</p>
+      </div>
     </button>
   );
 }
 
 function TravelTile() {
-  const reduce = useReducedMotion();
-  const [trip, setTrip] = useState(0);
-  const { pop } = useSound();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   return (
-    <button
-      type="button"
-      onClick={() => {
-        setTrip((value) => value + 1);
-        pop();
-      }}
-      aria-label="Travel. Press to send the plane on a trip."
-      className="block w-full rounded-[2rem] bg-sky-soft p-7 text-left"
-    >
-      <div className="relative mx-auto aspect-square w-full max-w-56">
-        <svg viewBox="0 0 200 200" className="size-full" fill="none" aria-hidden>
-          <path d="M20 160 C 50 60, 90 180, 120 90 S 170 30, 185 40" className="stroke-plum/50" strokeWidth="1.5" strokeDasharray="4 8" />
-          <circle cx="20" cy="160" r="5" className="fill-primary" />
-          <circle cx="185" cy="40" r="5" className="fill-plum" />
-        </svg>
-        <motion.span
-          key={trip}
-          aria-hidden
-          className="absolute left-0 top-0 text-primary"
-          style={{ offsetPath: "path('M22 176 C 56 66, 100 198, 134 99 S 190 33, 206 44')", offsetRotate: "auto 45deg" }}
-          initial={{ offsetDistance: trip === 0 ? "100%" : "0%" }}
-          animate={{ offsetDistance: "100%" }}
-          transition={{ duration: reduce ? 0 : 2.2, ease: "easeInOut" }}
+    <div className="flex h-full w-full flex-col justify-between rounded-[2rem] bg-sky-soft p-7 text-left transition-transform duration-300 hover:-translate-y-1.5">
+      {mounted ? (
+        <Suspense
+          fallback={
+            <div className="mx-auto grid aspect-square w-full max-w-[16.5rem] place-items-center rounded-2xl bg-sky/40 font-mono text-xs text-muted-foreground">
+              Loading globe…
+            </div>
+          }
         >
-          <Plane className="size-7 -translate-x-1/2 -translate-y-1/2" />
-        </motion.span>
+          <TravelGlobe3D />
+        </Suspense>
+      ) : (
+        <div className="mx-auto grid aspect-square w-full max-w-[16.5rem] place-items-center rounded-2xl bg-sky/40 font-mono text-xs text-muted-foreground">
+          3D globe
+        </div>
+      )}
+
+      <div className="mt-7">
+        <h3 className="font-display text-3xl text-ink">Traveling</h3>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">
+          drag to spin · 8 pinned destinations
+        </p>
       </div>
-      <h3 className="mt-7 font-display text-3xl text-ink">Travel</h3>
-      <p className="mt-1 font-mono text-xs text-muted-foreground">tap for take-off</p>
-    </button>
+    </div>
   );
 }
 
 const ARRANGEMENTS = [
-  ["left-[8%] top-[10%] size-[46%] rounded-full bg-lavender", "right-[8%] top-[22%] size-[38%] rounded-3xl bg-sky", "bottom-[8%] left-[26%] size-[40%] rounded-[40%] bg-plum/60"],
-  ["left-[30%] top-[6%] size-[40%] rounded-3xl bg-sky", "right-[6%] bottom-[10%] size-[46%] rounded-full bg-plum/60", "bottom-[12%] left-[6%] size-[38%] rounded-[40%] bg-lavender"],
-  ["left-[6%] bottom-[8%] size-[44%] rounded-[40%] bg-plum/60", "right-[20%] top-[8%] size-[42%] rounded-full bg-lavender", "bottom-[20%] right-[6%] size-[36%] rounded-3xl bg-sky"],
+  [
+    "left-[8%] top-[10%] size-[46%] rounded-full bg-lavender",
+    "right-[8%] top-[22%] size-[38%] rounded-3xl bg-sky",
+    "bottom-[8%] left-[26%] size-[40%] rounded-[40%] bg-plum/60",
+  ],
+  [
+    "left-[30%] top-[6%] size-[40%] rounded-3xl bg-sky",
+    "right-[6%] bottom-[10%] size-[46%] rounded-full bg-plum/60",
+    "bottom-[12%] left-[6%] size-[38%] rounded-[40%] bg-lavender",
+  ],
+  [
+    "left-[6%] bottom-[8%] size-[44%] rounded-[40%] bg-plum/60",
+    "right-[20%] top-[8%] size-[42%] rounded-full bg-lavender",
+    "bottom-[20%] right-[6%] size-[36%] rounded-3xl bg-sky",
+  ],
 ] as const;
 
 function CreativityTile() {
+  const reduce = useReducedMotion() ?? false;
   const [step, setStep] = useState(0);
   const { pop } = useSound();
+
+  // Shapes automatically rearrange themselves smoothly.
+  useEffect(() => {
+    if (reduce) return;
+    const id = window.setInterval(() => {
+      setStep((value) => value + 1);
+    }, 2400);
+    return () => window.clearInterval(id);
+  }, [reduce]);
+
   const shapes = ARRANGEMENTS[step % ARRANGEMENTS.length] ?? ARRANGEMENTS[0];
   return (
     <button
@@ -297,30 +642,52 @@ function CreativityTile() {
         setStep((value) => value + 1);
         pop();
       }}
-      aria-label="Creativity. Press to rearrange the shapes."
-      className="block w-full rounded-[2rem] bg-mist p-7 text-left"
+      aria-label="Creativity. Shapes rearrange automatically; press to remix now."
+      className="flex h-full w-full flex-col justify-between rounded-[2rem] bg-mist p-7 text-left transition-transform duration-300 hover:-translate-y-1.5"
     >
-      <div className="relative mx-auto aspect-square w-full max-w-56">
+      <div className="relative mx-auto aspect-square w-full max-w-[16.5rem]">
         {shapes.map((shape, index) => (
-          <motion.span key={index} layout transition={{ type: "spring", stiffness: 160, damping: 18 }} className={cn("absolute", shape)} aria-hidden />
+          <motion.span
+            key={index}
+            layout
+            transition={{ type: "spring", stiffness: 150, damping: 18 }}
+            className={cn("absolute", shape)}
+            aria-hidden
+          />
         ))}
         <Palette className="absolute inset-0 m-auto size-8 text-ink" aria-hidden />
       </div>
-      <h3 className="mt-7 font-display text-3xl text-ink">Creativity</h3>
-      <p className="mt-1 font-mono text-xs text-muted-foreground">tap to remix</p>
+      <div className="mt-7">
+        <h3 className="font-display text-3xl text-ink">Creativity</h3>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">auto-remixing blocks</p>
+      </div>
     </button>
   );
 }
 
 export function Interests() {
-  const tiles = [<ChessTile key="chess" />, <TravelTile key="travel" />, <CreativityTile key="creativity" />];
+  const tiles = [
+    <ChessTile key="chess" />,
+    <TravelTile key="travel" />,
+    <CreativityTile key="creativity" />,
+  ];
   return (
-    <Section id="interests">
-      <SectionHeading index="09" eyebrow="Interests" title={interests.heading} />
-      <div className="mt-14 grid gap-5 md:grid-cols-3">
+    <Section id="interests" className="py-16 sm:py-24">
+      <div className="max-w-none">
+        <p className="eyebrow flex items-center gap-3">
+          <span>08</span>
+          <span className="h-px w-8 bg-plum/50" aria-hidden />
+          <span>Interests</span>
+        </p>
+        <h2 className="mt-4 font-display text-3xl font-normal leading-[1.1] tracking-tight text-ink sm:text-4xl lg:whitespace-nowrap lg:text-5xl">
+          {interests.heading}
+        </h2>
+      </div>
+
+      <div className="mt-14 grid items-stretch gap-5 md:grid-cols-3">
         {tiles.map((tile, index) => (
-          <Reveal key={index} delay={0.08 * index} className={cn(index === 1 && "md:mt-10")}>
-            <div className="transition-transform duration-300 hover:-translate-y-1.5">{tile}</div>
+          <Reveal key={index} delay={0.08 * index} className="h-full">
+            {tile}
           </Reveal>
         ))}
       </div>

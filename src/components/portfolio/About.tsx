@@ -1,159 +1,209 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { GraduationCap, Hammer, Puzzle, Sparkles, Telescope } from "lucide-react";
+import { ArrowUpRight, Award, BookOpen } from "lucide-react";
 import { useState } from "react";
-import { about, academics, skills } from "@/content/portfolio";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { skills, type ProfessionalSkill } from "@/content/portfolio";
 import { cn } from "@/lib/utils";
 import { Reveal, Section, SectionHeading } from "./primitives";
-import { useSound } from "./providers";
+import { isLocalCertificateUrl, useCertificatePreview, usePending, useSound } from "./providers";
+import { TechConveyor } from "./TechConveyor";
 
-const traitIcons = { problem: Puzzle, creativity: Sparkles, curiosity: Telescope, building: Hammer } as const;
+const bookSpines = [
+  "bg-lavender text-ink border-primary/20",
+  "bg-sky text-ink border-primary/15",
+  "bg-primary/90 text-primary-foreground border-primary/30",
+  "bg-card text-ink border-primary/20",
+  "bg-plum/85 text-primary-foreground border-plum/30",
+  "bg-sky-soft text-ink border-primary/20",
+  "bg-lavender-soft text-ink border-primary/25",
+] as const;
 
-export function About() {
-  const { pop } = useSound();
-  const [selected, setSelected] = useState<(typeof about.traits)[number]["key"]>("building");
-  const current = about.traits.find((trait) => trait.key === selected) ?? about.traits[0];
-  const [lead, ...rest] = about.paragraphs;
-
-  return (
-    <Section id="about">
-      <SectionHeading index="01" eyebrow="About" title={about.heading} />
-      <div className="mt-14 grid gap-14 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-7">
-          <Reveal>
-            <p className="font-display text-2xl leading-snug text-ink sm:text-3xl">{lead}</p>
-          </Reveal>
-          <div className="mt-8 space-y-6 border-l border-lavender pl-6 text-lg leading-relaxed text-foreground/80">
-            {rest.map((paragraph, index) => (
-              <Reveal key={paragraph} delay={0.08 * index}>
-                <p>{paragraph}</p>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-
-        <Reveal className="lg:col-span-5" delay={0.15}>
-          <div className="rounded-[2rem] bg-lavender-soft p-6 sm:p-8 lg:sticky lg:top-28">
-            <p className="eyebrow">How I work</p>
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              {about.traits.map((trait) => {
-                const Icon = traitIcons[trait.key];
-                const active = trait.key === selected;
-                return (
-                  <button
-                    key={trait.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      setSelected(trait.key);
-                      pop();
-                    }}
-                    onPointerEnter={() => setSelected(trait.key)}
-                    className={cn(
-                      "group flex flex-col items-start gap-6 rounded-2xl border p-4 text-left transition-all duration-300",
-                      active
-                        ? "-translate-y-1 border-primary bg-primary text-primary-foreground shadow-soft"
-                        : "border-transparent bg-background text-ink hover:border-lavender",
-                    )}
-                  >
-                    <Icon className={cn("size-6 transition-transform duration-500", active && "rotate-12 scale-110")} />
-                    <span className="text-sm font-medium leading-tight">{trait.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-6 min-h-24" aria-live="polite">
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={current.key}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25 }}
-                  className="font-display text-xl italic leading-snug text-plum"
-                >
-                  “{current.echo}”
-                </motion.p>
-              </AnimatePresence>
-            </div>
-          </div>
-        </Reveal>
-      </div>
-    </Section>
-  );
-}
-
-export function Academics() {
-  return (
-    <Section id="academics" className="py-10 sm:py-12">
-      <Reveal>
-        <div className="grain relative overflow-hidden rounded-[2.5rem] bg-sky-soft px-6 py-14 sm:px-12 sm:py-20">
-          <svg viewBox="0 0 800 300" className="pointer-events-none absolute inset-0 size-full" fill="none" preserveAspectRatio="none" aria-hidden>
-            <motion.path
-              d="M-20 260 C 160 120, 260 300, 420 170 S 700 40, 830 90"
-              className="stroke-plum/40"
-              strokeWidth="1.5"
-              strokeDasharray="3 10"
-              initial={{ pathLength: 0 }}
-              whileInView={{ pathLength: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 2.4, ease: "easeInOut" }}
-            />
-          </svg>
-          <div className="relative grid items-end gap-10 lg:grid-cols-2">
-            <div>
-              <p className="eyebrow flex items-center gap-3">
-                <span className="text-foreground/40">02</span>
-                <span className="h-px w-10 bg-plum/40" aria-hidden />
-                Academic background
-              </p>
-              <h2 className="mt-5 font-display text-4xl font-medium leading-[1.05] tracking-tight text-ink sm:text-5xl">
-                {academics.heading}
-              </h2>
-            </div>
-            <div className="rounded-3xl bg-background p-7 shadow-soft transition-transform duration-500 hover:-rotate-1 sm:p-9">
-              <GraduationCap className="size-8 text-plum" aria-hidden />
-              <p className="mt-6 font-display text-3xl leading-tight text-ink sm:text-4xl">{academics.university}</p>
-              <p className="mt-3 text-lg text-muted-foreground">{academics.role}</p>
-            </div>
-          </div>
-        </div>
-      </Reveal>
-    </Section>
-  );
-}
-
-const panelStyles = ["bg-lavender-soft lg:col-span-7", "bg-mist lg:col-span-5", "bg-sky-soft lg:col-span-7", "bg-card border border-border lg:col-span-5"];
+const spineHeights = [
+  "h-56 sm:h-64",
+  "h-52 sm:h-60",
+  "h-60 sm:h-68",
+  "h-54 sm:h-62",
+  "h-58 sm:h-66",
+  "h-52 sm:h-60",
+  "h-56 sm:h-64",
+] as const;
 
 export function Skills() {
+  const showPending = usePending();
+  const showCertificate = useCertificatePreview();
+  const { pop } = useSound();
+  const [selectedBook, setSelectedBook] = useState<{
+    course: ProfessionalSkill;
+    index: number;
+  } | null>(null);
+
   return (
-    <Section id="skills">
-      <SectionHeading index="03" eyebrow="Skills & technologies" title={skills.heading} subtitle="Pick one up and move it around. They snap back." />
-      <div className="mt-14 grid gap-4 lg:grid-cols-12">
-        {skills.groups.map((group, groupIndex) => (
-          <Reveal key={group.key} delay={0.06 * groupIndex} className={cn("rounded-[2rem] p-7 sm:p-9", panelStyles[groupIndex])}>
-            <div className="flex items-baseline justify-between gap-4">
-              <h3 className="font-display text-2xl text-ink">{group.title}</h3>
-              <span className="font-mono text-xs text-muted-foreground">{String(group.items.length).padStart(2, "0")}</span>
-            </div>
-            <ul className="mt-8 flex flex-wrap gap-3">
-              {group.items.map((item, index) => (
-                <motion.li
-                  key={item}
-                  drag
-                  dragSnapToOrigin
-                  dragElastic={0.5}
-                  whileHover={{ y: -5, rotate: index % 2 === 0 ? -3 : 3 }}
-                  whileDrag={{ scale: 1.12, zIndex: 10 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 18 }}
-                  className="cursor-grab select-none rounded-full border border-primary/15 bg-background px-5 py-2.5 text-base font-medium text-ink shadow-soft active:cursor-grabbing"
-                >
-                  {item}
-                </motion.li>
-              ))}
-            </ul>
-          </Reveal>
-        ))}
+    <Section id="skills" className="overflow-hidden bg-mist/35 py-16 sm:py-24">
+      <SectionHeading
+        index="02"
+        eyebrow="Skills & certificates"
+        title={skills.heading}
+        subtitle="Technical tools I build with and courses that shaped my foundations."
+      />
+
+      {/* Technical Skills — GSAP Infinite Tech Conveyor with authentic brand logos */}
+      <div className="mt-12">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Technical Skills
+          </h3>
+          <p className="font-mono text-xs text-muted-foreground">
+            Hover any logo to pause & inspect
+          </p>
+        </div>
+        <TechConveyor />
       </div>
+
+      {/* Professional Skills — Individual book-spine / folder cards on a shelf */}
+      <div className="mt-16">
+        <div>
+          <h3 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Professional Skills
+          </h3>
+          <p className="mt-1.5 font-mono text-xs text-muted-foreground">
+            Click any book spine to slide it out & view details
+          </p>
+        </div>
+
+        <Reveal delay={0.06} className="mt-6 rounded-3xl border border-border bg-card/80 px-5 pb-6 pt-8 shadow-soft sm:px-8 sm:pt-10">
+          <ul className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4 lg:grid-cols-7 lg:gap-2.5">
+            {skills.professional.map((course, index) => {
+              const isSelected = selectedBook?.index === index;
+              return (
+                <li key={course.title} className="flex items-end justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pop();
+                      setSelectedBook({ course, index });
+                    }}
+                    aria-label={`Open course details: ${course.title}`}
+                    className={cn(
+                      "group relative flex w-full flex-col justify-between overflow-hidden rounded-t-xl rounded-b-sm border p-3.5 text-left shadow-xs transition-all duration-300 ease-out hover:-translate-y-4 hover:shadow-lift focus-visible:-translate-y-4",
+                      bookSpines[index % bookSpines.length],
+                      spineHeights[index % spineHeights.length],
+                      isSelected && "-translate-y-5 shadow-lift ring-2 ring-primary/40",
+                    )}
+                  >
+                    {/* Subtle book-spine top band */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-medium opacity-75">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <BookOpen className="size-3.5 opacity-60 transition-opacity group-hover:opacity-100" />
+                    </div>
+
+                    <p className="line-clamp-4 font-display text-sm font-medium leading-snug sm:text-[0.92rem]">
+                      {course.title.replace(/[“”]/g, "")}
+                    </p>
+
+                    {/* Decorative bottom spine stripe */}
+                    <span aria-hidden className="block h-1 w-full rounded-full bg-current opacity-20" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Bookshelf plank */}
+          <div
+            aria-hidden
+            className="mt-0.5 h-3.5 w-full rounded-md border border-border bg-lavender/55 shadow-xs"
+          />
+        </Reveal>
+      </div>
+
+      {/* Focused single-book slide-out popup */}
+      <Dialog
+        open={Boolean(selectedBook)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedBook(null);
+        }}
+      >
+        <DialogContent className="max-w-lg rounded-3xl border-border bg-card p-6 shadow-lift sm:p-8">
+          {selectedBook ? (
+            <>
+              <DialogHeader className="text-left">
+                <p className="inline-flex items-center gap-2 font-mono text-xs text-plum">
+                  <Award className="size-3.5 text-primary" />
+                  <span>Certificate No. {String(selectedBook.index + 1).padStart(2, "0")}</span>
+                </p>
+                <DialogTitle className="mt-2 font-display text-2xl font-semibold leading-snug text-ink sm:text-3xl">
+                  {selectedBook.course.title}
+                </DialogTitle>
+                <DialogDescription className="mt-2 text-base text-muted-foreground">
+                  {selectedBook.course.provider}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+                {selectedBook.course.certificateUrl ? (
+                  isLocalCertificateUrl(selectedBook.course.certificateUrl) ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cert = selectedBook.course;
+                        const url = cert.certificateUrl!;
+                        setSelectedBook(null);
+                        showCertificate({
+                          title: cert.title.replace(/[“”]/g, ""),
+                          subtitle: cert.provider,
+                          url,
+                        });
+                      }}
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                    >
+                      Certificate Link <Award className="size-4" />
+                    </button>
+                  ) : (
+                    <a
+                      href={selectedBook.course.certificateUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                      aria-label={`Open certificate for ${selectedBook.course.title} in a new tab`}
+                    >
+                      Certificate Link <ArrowUpRight className="size-4" />
+                    </a>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const courseTitle = selectedBook.course.title;
+                      showPending({
+                        title: "Certificate link on its way",
+                        body: `The certificate link for ${courseTitle} hasn't been added yet. It will open in a new tab once added.`,
+                      });
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                  >
+                    Certificate link <ArrowUpRight className="size-4" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedBook(null)}
+                  className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-lavender-soft"
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </Section>
   );
 }

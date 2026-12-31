@@ -1,13 +1,24 @@
 import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
+import climbUrl from "@/assets/mitzu-climb.png";
 import happyUrl from "@/assets/mitzu-happy.webp";
 import lookUrl from "@/assets/mitzu-look.webp";
 import sitUrl from "@/assets/mitzu-sit.webp";
 import sleepUrl from "@/assets/mitzu-sleep.webp";
+import slideUrl from "@/assets/mitzu-slide.png";
 import walk1Url from "@/assets/mitzu-walk1.webp";
 import walk2Url from "@/assets/mitzu-walk2.webp";
-import { clampX, isBlocked, nextIdlePose, pickTargetX, type Pose, type Range } from "@/lib/mitzu";
+import {
+  chooseNextPerchAction,
+  perchPoint,
+  perchSide,
+  type Perch,
+  type Point,
+  type Pose,
+  type Side,
+} from "@/lib/mitzu";
 import { cn } from "@/lib/utils";
+import { PlayWithMitzuDialog } from "./PlayWithMitzuDialog";
 import { useSound } from "./providers";
 
 const MESSAGES = [
@@ -15,243 +26,556 @@ const MESSAGES = [
   "I helped with the code. (I sat on the keyboard.)",
   "checkmate? 🐾",
   "have you said hi to Adrita yet?",
-  "is it nap time yet…",
+  "cozy corner ♡",
   "purrr ♡",
 ];
-const CONTROLS = "a, button, input, textarea, select, [role='button']";
+
+type MoveMode = "none" | "walk" | "crawl-up" | "slide-down";
+
+type ClawMark = {
+  id: number;
+  side: Side;
+  top: number;
+  height: number;
+};
+
 const between = (min: number, max: number) => min + Math.random() * (max - min);
+const CLAW_VISIBLE_MS = 3200;
 
 /**
- * Mitzu lives along the bottom edge of the screen on every section. She is an
- * animated character with separate walk, sit, look, sleep and happy poses.
- * Only the cat herself catches clicks, and she walks away from any link,
- * button or field she would otherwise cover (rules in src/lib/mitzu.ts).
+ * Mitzu is a calm corner companion: she rests and naps strictly on the left
+ * or right edge (bottom or top), walks slowly across left↔right, climbs
+ * straight upright up the side edge (no ladder), and clings upright sliding
+ * back down leaving brief fading four-paw claw scratch marks.
+ * Scrolling never pauses an in-progress walk.
  */
 export function Mitzu() {
   const reduce = useReducedMotion() ?? false;
-  const { meow } = useSound();
+  const { meow, meowProximity, pop } = useSound();
   const wrap = useRef<HTMLDivElement>(null);
-  const x = useRef(24);
-  const target = useRef(24);
-  const pointerX = useRef<number | null>(null);
+  const perchRef = useRef<Perch>("bottom-left");
+  const pos = useRef<Point>({ x: 12, y: 520 });
+  const target = useRef<Point>({ x: 12, y: 520 });
+  const lastProximityMeow = useRef(0);
+  const wasNear = useRef(false);
+  const directHoverRef = useRef(false);
+  const scrollingUntilRef = useRef(0);
+  const playOpenRef = useRef(false);
   const raf = useRef(0);
   const timer = useRef(0);
   const bubbleTimer = useRef(0);
+  const hidePromptTimer = useRef(0);
+  const clawTimer = useRef<number[]>([]);
+  const clawSeq = useRef(0);
   const resume = useRef<() => void>(() => {});
   const poseRef = useRef<Pose>("sit");
+  const moveModeRef = useRef<MoveMode>("none");
+
   const [pose, setPoseState] = useState<Pose>("sit");
+  const [moveMode, setMoveModeState] = useState<MoveMode>("none");
   const [facingLeft, setFacingLeft] = useState(false);
-  const [hovered, setHovered] = useState(false);
+  const [clawMarks, setClawMarks] = useState<ClawMark[]>([]);
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [playOpen, setPlayOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [bubbleRight, setBubbleRight] = useState(false);
+  const [bubbleBelow, setBubbleBelow] = useState(false);
 
-  const setPose = useCallback((next: Pose) => {
-    poseRef.current = next;
-    setPoseState(next);
-    setBubbleRight(x.current > window.innerWidth / 2);
+  useEffect(() => {
+    playOpenRef.current = playOpen;
+  }, [playOpen]);
+
+  const catSize = () => wrap.current?.offsetWidth ?? 64;
+
+  const updateBubbleAnchor = useCallback(() => {
+    setBubbleRight(pos.current.x > window.innerWidth / 2);
+    setBubbleBelow(pos.current.y < 140);
   }, []);
 
-  const catWidth = () => wrap.current?.offsetWidth ?? 96;
+  const setPose = useCallback(
+    (next: Pose) => {
+      poseRef.current = next;
+      setPoseState(next);
+      updateBubbleAnchor();
+    },
+    [updateBubbleAnchor],
+  );
+
+  const setMoveMode = useCallback((next: MoveMode) => {
+    moveModeRef.current = next;
+    setMoveModeState(next);
+  }, []);
 
   const place = useCallback(() => {
-    if (wrap.current) wrap.current.style.transform = `translate3d(${x.current}px, 0, 0)`;
-  }, []);
-
-  /** Horizontal spans of links, buttons and fields that sit where Mitzu walks. */
-  const blockedRanges = useCallback((): Range[] => {
-    const floorTop = window.innerHeight - catWidth() - 24;
-    const ranges: Range[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>(CONTROLS)) {
-      if (wrap.current?.contains(el)) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.bottom < floorTop || rect.top > window.innerHeight) continue;
-      ranges.push({ left: rect.left, right: rect.right });
+    if (wrap.current) {
+      wrap.current.style.transform = `translate3d(${pos.current.x}px, ${pos.current.y}px, 0)`;
     }
-    return ranges;
   }, []);
 
-  const say = useCallback((text: string, ms = 3600) => {
+  const say = useCallback((text: string, ms = 3000) => {
     window.clearTimeout(bubbleTimer.current);
     setMessage(text);
     bubbleTimer.current = window.setTimeout(() => setMessage(null), ms);
   }, []);
 
+  const revealPrompt = useCallback((isDirectHover = false) => {
+    window.clearTimeout(hidePromptTimer.current);
+    if (isDirectHover) directHoverRef.current = true;
+    updateBubbleAnchor();
+    setShowPrompt(true);
+  }, [updateBubbleAnchor]);
+
+  const scheduleHidePrompt = useCallback((delay = 420) => {
+    window.clearTimeout(hidePromptTimer.current);
+    hidePromptTimer.current = window.setTimeout(() => {
+      directHoverRef.current = false;
+      setShowPrompt(false);
+    }, delay);
+  }, []);
+
+  const spawnClawMark = useCallback((side: Side, startY: number, endY: number) => {
+    const id = ++clawSeq.current;
+    const top = Math.min(startY, endY) + 10;
+    const height = Math.max(108, Math.abs(endY - startY) + 34);
+    setClawMarks((prev) => [...prev.slice(-2), { id, side, top, height }]);
+    const tid = window.setTimeout(() => {
+      setClawMarks((prev) => prev.filter((mark) => mark.id !== id));
+    }, CLAW_VISIBLE_MS);
+    clawTimer.current.push(tid);
+  }, []);
+
   useEffect(() => {
     const compact = () => window.innerWidth < 640;
-    let scrollTimer = 0;
+
+    // Start calmly sitting on the bottom-left edge.
+    perchRef.current = "bottom-left";
+    pos.current = perchPoint(perchRef.current, window.innerWidth, window.innerHeight, catSize());
+    place();
+    updateBubbleAnchor();
 
     const schedule = (ms: number) => {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(decide, ms);
     };
 
-    const walkTo = (destination: number) => {
-      target.current = destination;
-      setFacingLeft(destination < x.current);
-      setPose("walk");
+    const moveToPerch = (nextPerch: Perch, mode: Exclude<MoveMode, "none">) => {
+      const dest = perchPoint(nextPerch, window.innerWidth, window.innerHeight, catSize());
+      const startY = pos.current.y;
+      const side = perchSide(nextPerch);
+      target.current = dest;
+      setMoveMode(mode);
+      setFacingLeft(dest.x < pos.current.x);
+
+      if (mode === "slide-down") {
+        spawnClawMark(side, startY, dest.y);
+      }
+
+      setPose(mode === "slide-down" ? "look" : "walk");
+
+      const speed =
+        mode === "walk"
+          ? compact()
+            ? 56
+            : 76
+          : mode === "crawl-up"
+            ? compact()
+              ? 68
+              : 86
+            : compact()
+              ? 180
+              : 235;
+
       let last = performance.now();
+
       const step = (now: number) => {
-        const delta = Math.min((now - last) / 1000, 0.05);
-        last = now;
-        const distance = target.current - x.current;
-        const move = (compact() ? 45 : 70) * delta;
-        if (Math.abs(distance) <= move) {
-          x.current = target.current;
-          place();
-          setPose("sit");
-          schedule(between(1500, 3500));
+        // Only pause when directly hovering Mitzu or when the playroom modal is open;
+        // scrolling the page never interrupts her walk.
+        if (directHoverRef.current || playOpenRef.current) {
+          cancelAnimationFrame(raf.current);
+          setMoveMode("none");
+          setPose("look");
+          schedule(3200);
           return;
         }
-        x.current += Math.sign(distance) * move;
+        const delta = Math.min((now - last) / 1000, 0.12);
+        last = now;
+        const dx = target.current.x - pos.current.x;
+        const dy = target.current.y - pos.current.y;
+        const dist = Math.hypot(dx, dy);
+        const move = speed * delta;
+        if (dist <= move || dist < 1) {
+          perchRef.current = nextPerch;
+          pos.current = target.current;
+          place();
+          setMoveMode("none");
+          updateBubbleAnchor();
+          const settleSleep = Math.random() < 0.35;
+          setPose(settleSleep ? "sleep" : "sit");
+          schedule(settleSleep ? between(8500, 14000) : between(5500, 9500));
+          return;
+        }
+        pos.current = {
+          x: pos.current.x + (dx / dist) * move,
+          y: pos.current.y + (dy / dist) * move,
+        };
         place();
         raf.current = requestAnimationFrame(step);
       };
+
       cancelAnimationFrame(raf.current);
       raf.current = requestAnimationFrame(step);
     };
 
     function decide() {
-      if (document.hidden || poseRef.current === "happy") return schedule(2000);
-      const blocked = blockedRanges();
-      const standingOnControl = isBlocked(x.current, catWidth(), blocked);
-      const next = standingOnControl ? "walk" : nextIdlePose(Math.random, compact());
-      if (next === "walk") {
-        const followCursor = !compact() && pointerX.current !== null && Math.random() < 0.35;
-        const destination = pickTargetX({
-          viewportWidth: window.innerWidth,
-          catWidth: catWidth(),
-          blocked,
-          random: Math.random,
-          ...(followCursor && pointerX.current !== null ? { preferred: pointerX.current - catWidth() / 2 } : {}),
-        });
-        if (destination === null || Math.abs(destination - x.current) < 24) {
-          setPose("sit");
-          return schedule(between(2500, 5000));
-        }
-        return walkTo(destination);
+      if (
+        document.hidden ||
+        poseRef.current === "happy" ||
+        directHoverRef.current ||
+        playOpenRef.current
+      ) {
+        return schedule(2600);
       }
-      setPose(next);
-      if (next !== "sleep" && Math.random() < 0.18) {
+
+      const { action, target: nextPerch } = chooseNextPerchAction(perchRef.current, Math.random);
+
+      if (action === "walk-across") {
+        return moveToPerch(nextPerch, "walk");
+      }
+      if (action === "crawl-up") {
+        return moveToPerch(nextPerch, "crawl-up");
+      }
+      if (action === "slide-down") {
+        return moveToPerch(nextPerch, "slide-down");
+      }
+      if (action === "sleep") {
+        setMoveMode("none");
+        setPose("sleep");
+        return schedule(between(9000, 15000));
+      }
+
+      setMoveMode("none");
+      setPose(Math.random() < 0.25 ? "look" : "sit");
+      if (Math.random() < 0.1) {
         const text = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
         if (text) say(text);
       }
-      schedule(next === "sleep" ? between(7000, 12000) : between(2800, 5500));
+      schedule(between(5500, 9500));
     }
+
+    const onScroll = () => {
+      scrollingUntilRef.current = performance.now() + 360;
+    };
 
     const onPointer = (event: PointerEvent) => {
-      if (event.pointerType === "mouse") pointerX.current = event.clientX;
+      if (event.pointerType !== "mouse" || playOpenRef.current) return;
+      // Ignore passive proximity hits during scrolling so Mitzu keeps walking smoothly.
+      if (performance.now() < scrollingUntilRef.current) return;
+      const el = wrap.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dist = Math.hypot(event.clientX - cx, event.clientY - cy);
+      const near = dist < 110;
+
+      if (near) {
+        revealPrompt(false);
+        if (!wasNear.current) {
+          const now = performance.now();
+          if (now - lastProximityMeow.current > 4000) {
+            lastProximityMeow.current = now;
+            meowProximity();
+            say("meow! ♡", 2200);
+          }
+          if (poseRef.current !== "happy" && moveModeRef.current === "none") {
+            setPose("look");
+          }
+        }
+      } else if (wasNear.current && !directHoverRef.current) {
+        scheduleHidePrompt(460);
+      }
+      wasNear.current = near;
     };
+
     const onResize = () => {
-      x.current = reduce
-        ? window.innerWidth - catWidth() - 16
-        : clampX(x.current, window.innerWidth, catWidth());
-      place();
-    };
-    // After the page moves, step aside if a control scrolled underneath her.
-    const onScroll = () => {
-      window.clearTimeout(scrollTimer);
-      scrollTimer = window.setTimeout(() => {
-        if (reduce) return stepAside();
-        if (poseRef.current === "walk" || poseRef.current === "happy") return;
-        if (isBlocked(x.current, catWidth(), blockedRanges())) decide();
-      }, 220);
+      const dest = perchPoint(perchRef.current, window.innerWidth, window.innerHeight, catSize());
+      if (moveModeRef.current === "none") {
+        pos.current = dest;
+        place();
+      } else {
+        target.current = dest;
+      }
+      updateBubbleAnchor();
     };
 
-    /** Jump (no walk) to a free spot; used on arrival and when motion is reduced. */
-    const stepAside = () => {
-      const blocked = blockedRanges();
-      if (!isBlocked(x.current, catWidth(), blocked)) return;
-      const free = pickTargetX({ viewportWidth: window.innerWidth, catWidth: catWidth(), blocked, random: Math.random });
-      if (free === null) return;
-      x.current = free;
-      place();
-      setBubbleRight(free > window.innerWidth / 2);
-    };
-
-    onResize();
-    stepAside();
     window.addEventListener("resize", onResize);
-    if (reduce) window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     if (!reduce) {
-      resume.current = () => schedule(between(1200, 2200));
+      resume.current = () => schedule(between(4500, 7500));
       window.addEventListener("pointermove", onPointer, { passive: true });
-      window.addEventListener("scroll", onScroll, { passive: true });
-      schedule(2600);
+      schedule(5800);
     }
+
     return () => {
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", onPointer);
       window.clearTimeout(timer.current);
-      window.clearTimeout(scrollTimer);
       window.clearTimeout(bubbleTimer.current);
+      window.clearTimeout(hidePromptTimer.current);
+      for (const id of clawTimer.current) window.clearTimeout(id);
+      clawTimer.current = [];
       cancelAnimationFrame(raf.current);
     };
-  }, [blockedRanges, place, reduce, say, setPose]);
+  }, [
+    meowProximity,
+    place,
+    reduce,
+    revealPrompt,
+    say,
+    scheduleHidePrompt,
+    setMoveMode,
+    setPose,
+    spawnClawMark,
+    updateBubbleAnchor,
+  ]);
 
   const react = () => {
     cancelAnimationFrame(raf.current);
     window.clearTimeout(timer.current);
+    setMoveMode("none");
     meow();
     setPose("happy");
+    revealPrompt(true);
     const text = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
-    say(text ?? "meow!", 2400);
+    say(text ?? "meow!", 2600);
     timer.current = window.setTimeout(() => {
       setPose("sit");
       resume.current();
     }, 1500);
   };
 
-  const bubble = message ?? (hovered ? "meow!" : null);
-  const frame = "absolute inset-0 size-full object-contain object-bottom transition-opacity duration-150";
+  const openPlayroom = () => {
+    pop();
+    meow();
+    window.clearTimeout(hidePromptTimer.current);
+    setShowPrompt(false);
+    directHoverRef.current = false;
+    setPlayOpen(true);
+  };
+
+  const bubbleVisible = showPrompt || Boolean(message);
+  const frame =
+    "absolute inset-0 size-full object-contain object-bottom transition-opacity duration-150";
+
+  const isClimbing = moveMode === "crawl-up";
+  const isSliding = moveMode === "slide-down";
+
+  const orientClass = isClimbing
+    ? "motion-safe:animate-[cat-climb_0.48s_ease-in-out_infinite]"
+    : isSliding
+      ? ""
+      : cn(
+          facingLeft && pose === "walk" && "-scale-x-100",
+          pose === "walk" && "motion-safe:animate-[cat-bob_0.34s_ease-in-out_infinite]",
+          pose === "happy" && "motion-safe:animate-[cat-hop_0.55s_ease-out_2]",
+          pose === "sleep" && "breathe",
+        );
 
   return (
-    <div ref={wrap} className="pointer-events-none fixed bottom-1 left-0 z-30 w-16 will-change-transform sm:w-24">
-      <div
-        role="status"
-        className={cn(
-          "absolute bottom-full mb-1 w-max max-w-[13rem] rounded-2xl border border-border bg-card px-3 py-1.5 text-sm text-ink shadow-soft transition-all duration-200",
-          bubbleRight ? "right-0 rounded-br-sm" : "left-0 rounded-bl-sm",
-          bubble ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
-        )}
-      >
-        {bubble}
-      </div>
-      <button
-        type="button"
-        onClick={react}
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-        onFocus={() => setHovered(true)}
-        onBlur={() => setHovered(false)}
-        aria-label="Mitzu the cat. Press to pet her."
-        data-pose={pose}
-        className="pointer-events-auto relative block aspect-square w-full cursor-pointer rounded-2xl"
-      >
-        <span
+    <>
+      {/* Brief fading twin-paw claw scratch trails left behind when Mitzu slides down */}
+      {clawMarks.map((mark) => (
+        <svg
+          key={mark.id}
+          aria-hidden
+          viewBox="0 0 64 260"
+          preserveAspectRatio="none"
+          style={{
+            top: `${mark.top}px`,
+            height: `${mark.height}px`,
+          }}
           className={cn(
-            "absolute inset-0 block",
-            facingLeft && pose === "walk" && "-scale-x-100",
-            pose === "walk" && "motion-safe:animate-[cat-bob_0.36s_ease-in-out_infinite]",
-            pose === "happy" && "motion-safe:animate-[cat-hop_0.6s_ease-out_2]",
-            pose === "sleep" && "breathe",
+            "pointer-events-none fixed z-20 w-12 animate-[claw-scratch_3.2s_ease-out_forwards] sm:w-16",
+            mark.side === "left" ? "left-3" : "right-3",
           )}
         >
-          <img src={sitUrl} alt="" width={320} height={320} className={cn(frame, pose === "sit" ? "opacity-100" : "opacity-0")} />
-          <img src={lookUrl} alt="" width={320} height={320} loading="lazy" className={cn(frame, pose === "look" ? "opacity-100" : "opacity-0")} />
-          <img src={sleepUrl} alt="" width={320} height={320} loading="lazy" className={cn(frame, pose === "sleep" ? "opacity-100" : "opacity-0")} />
-          <img src={happyUrl} alt="" width={320} height={320} loading="lazy" className={cn(frame, pose === "happy" ? "opacity-100" : "opacity-0")} />
-          <span className={cn("absolute inset-0", pose === "walk" ? "opacity-100" : "opacity-0")}>
-            <img src={walk1Url} alt="" width={320} height={320} loading="lazy" className="absolute inset-0 size-full object-contain object-bottom animate-[cat-step-a_0.36s_steps(1)_infinite]" />
-            <img src={walk2Url} alt="" width={320} height={320} loading="lazy" className="absolute inset-0 size-full object-contain object-bottom animate-[cat-step-b_0.36s_steps(1)_infinite]" />
+          {/* Left paw triple scratch */}
+          <path
+            d="M11 6 Q9 90, 12 175 T11 252"
+            fill="none"
+            stroke="var(--ink)"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeOpacity="0.45"
+          />
+          <path
+            d="M16 4 Q14 92, 17 178 T15 256"
+            fill="none"
+            stroke="var(--primary)"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeOpacity="0.58"
+          />
+          <path
+            d="M21 8 Q19 88, 22 172 T20 248"
+            fill="none"
+            stroke="var(--ink)"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeOpacity="0.38"
+          />
+          {/* Right paw triple scratch */}
+          <path
+            d="M43 8 Q41 88, 44 172 T42 248"
+            fill="none"
+            stroke="var(--ink)"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeOpacity="0.38"
+          />
+          <path
+            d="M48 4 Q46 92, 49 178 T47 256"
+            fill="none"
+            stroke="var(--primary)"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeOpacity="0.58"
+          />
+          <path
+            d="M53 6 Q51 90, 54 175 T53 252"
+            fill="none"
+            stroke="var(--ink)"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeOpacity="0.45"
+          />
+        </svg>
+      ))}
+
+      <div
+        ref={wrap}
+        onPointerEnter={() => revealPrompt(true)}
+        onPointerLeave={() => scheduleHidePrompt(420)}
+        className="pointer-events-none fixed left-0 top-0 z-30 w-12 will-change-transform sm:w-16"
+      >
+        {/* Interactive speech bubble with "Play with Mitzu" button on proximity/hover */}
+        <div
+          role="status"
+          className={cn(
+            "absolute w-max max-w-[13.5rem] rounded-2xl border border-border bg-card px-3 py-2 text-sm text-ink shadow-soft transition-all duration-200",
+            bubbleBelow ? "top-full mt-2" : "bottom-full mb-2",
+            bubbleRight ? "right-0" : "left-0",
+            bubbleVisible
+              ? "pointer-events-auto translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-1 opacity-0",
+          )}
+        >
+          {message ? <p className="text-xs leading-snug text-foreground/85">{message}</p> : null}
+          {showPrompt ? (
+            <button
+              type="button"
+              onClick={openPlayroom}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90",
+                message && "mt-2",
+              )}
+            >
+              Play with Mitzu
+            </button>
+          ) : null}
+        </div>
+
+        <button
+          type="button"
+          onClick={react}
+          onFocus={() => revealPrompt(true)}
+          onBlur={() => scheduleHidePrompt(300)}
+          aria-label="Mitzu the cat. Press to pet her, or hover to play."
+          data-pose={isClimbing ? "climb" : isSliding ? "slide" : pose}
+          className="pointer-events-auto relative block aspect-square w-full cursor-pointer rounded-xl"
+        >
+          <span className={cn("absolute inset-0 block transition-transform duration-200", orientClass)}>
+            <img
+              src={sitUrl}
+              alt=""
+              width={240}
+              height={240}
+              className={cn(frame, !isClimbing && !isSliding && pose === "sit" ? "opacity-100" : "opacity-0")}
+            />
+            <img
+              src={lookUrl}
+              alt=""
+              width={240}
+              height={240}
+              loading="lazy"
+              className={cn(frame, !isClimbing && !isSliding && pose === "look" ? "opacity-100" : "opacity-0")}
+            />
+            <img
+              src={sleepUrl}
+              alt=""
+              width={240}
+              height={240}
+              loading="lazy"
+              className={cn(frame, !isClimbing && !isSliding && pose === "sleep" ? "opacity-100" : "opacity-0")}
+            />
+            <img
+              src={happyUrl}
+              alt=""
+              width={240}
+              height={240}
+              loading="lazy"
+              className={cn(frame, !isClimbing && !isSliding && pose === "happy" ? "opacity-100" : "opacity-0")}
+            />
+            <img
+              src={climbUrl}
+              alt=""
+              width={320}
+              height={320}
+              loading="lazy"
+              className={cn(frame, isClimbing ? "opacity-100" : "opacity-0")}
+            />
+            <img
+              src={slideUrl}
+              alt=""
+              width={320}
+              height={320}
+              loading="lazy"
+              className={cn(frame, isSliding ? "opacity-100" : "opacity-0")}
+            />
+            <span
+              className={cn("absolute inset-0", !isClimbing && !isSliding && pose === "walk" ? "opacity-100" : "opacity-0")}
+            >
+              <img
+                src={walk1Url}
+                alt=""
+                width={240}
+                height={240}
+                loading="lazy"
+                className="absolute inset-0 size-full animate-[cat-step-a_0.34s_steps(1)_infinite] object-contain object-bottom"
+              />
+              <img
+                src={walk2Url}
+                alt=""
+                width={240}
+                height={240}
+                loading="lazy"
+                className="absolute inset-0 size-full animate-[cat-step-b_0.34s_steps(1)_infinite] object-contain object-bottom"
+              />
+            </span>
           </span>
-        </span>
-        {pose === "sleep" ? (
-          <span aria-hidden className="absolute -top-1 right-1 font-display text-sm italic text-plum motion-safe:animate-[zzz_2.4s_ease-out_infinite]">
-            z
-          </span>
-        ) : null}
-      </button>
-    </div>
+          {pose === "sleep" && !isClimbing && !isSliding ? (
+            <span
+              aria-hidden
+              className="absolute -top-1 right-0 font-display text-xs italic text-plum motion-safe:animate-[zzz_2.4s_ease-out_infinite]"
+            >
+              z
+            </span>
+          ) : null}
+        </button>
+      </div>
+
+      <PlayWithMitzuDialog open={playOpen} onOpenChange={setPlayOpen} />
+    </>
   );
 }

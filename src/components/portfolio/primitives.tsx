@@ -34,12 +34,14 @@ export function SectionHeading({
   title,
   subtitle,
   className,
+  subtitleClassName,
 }: {
   index: string;
   eyebrow: string;
   title: string;
   subtitle?: string;
   className?: string;
+  subtitleClassName?: string;
 }) {
   return (
     <Reveal className={cn("max-w-3xl", className)}>
@@ -51,7 +53,11 @@ export function SectionHeading({
       <h2 className="mt-5 font-display text-4xl font-medium leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-6xl">
         {title}
       </h2>
-      {subtitle ? <p className="mt-5 max-w-xl text-lg text-muted-foreground">{subtitle}</p> : null}
+      {subtitle ? (
+        <p className={cn("mt-5 max-w-xl text-lg text-muted-foreground", subtitleClassName)}>
+          {subtitle}
+        </p>
+      ) : null}
     </Reveal>
   );
 }

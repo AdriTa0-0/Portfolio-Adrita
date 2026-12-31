@@ -2,6 +2,8 @@
 // "never block buttons, links or fields" promise is unit-testable.
 
 export type Range = { left: number; right: number };
+export type Rect = { left: number; right: number; top: number; bottom: number };
+export type Point = { x: number; y: number };
 export type Pose = "walk" | "sit" | "look" | "sleep" | "happy";
 
 export const EDGE_MARGIN = 12;
@@ -11,9 +13,54 @@ export function clampX(x: number, viewportWidth: number, catWidth: number, margi
   return Math.min(Math.max(x, margin), max);
 }
 
+export function clampPoint(
+  point: Point,
+  viewportWidth: number,
+  viewportHeight: number,
+  catSize: number,
+  margin = EDGE_MARGIN,
+  topMargin = 76,
+): Point {
+  const maxX = Math.max(margin, viewportWidth - catSize - margin);
+  const maxY = Math.max(topMargin, viewportHeight - catSize - margin);
+  return {
+    x: Math.min(Math.max(point.x, margin), maxX),
+    y: Math.min(Math.max(point.y, topMargin), maxY),
+  };
+}
+
 /** True when a cat standing at x would cover any blocked range (with a little breathing room). */
 export function isBlocked(x: number, catWidth: number, blocked: Range[], gap = 8): boolean {
   return blocked.some((range) => x < range.right + gap && x + catWidth > range.left - gap);
+}
+
+/** True when a cat at (x, y) would overlap any 2D blocked rect. */
+export function isRectBlocked(x: number, y: number, catSize: number, blocked: Rect[], gap = 6): boolean {
+  return blocked.some(
+    (rect) =>
+      x < rect.right + gap &&
+      x + catSize > rect.left - gap &&
+      y < rect.bottom + gap &&
+      y + catSize > rect.top - gap,
+  );
+}
+
+/** True when a straight walk segment from `from` to `to` would cross an exclusion rect (e.g. chessboard). */
+export function segmentHitsRect(
+  from: Point,
+  to: Point,
+  catSize: number,
+  rect: Rect,
+  gap = 12,
+  samples = 14,
+): boolean {
+  for (let i = 0; i <= samples; i += 1) {
+    const t = i / samples;
+    const x = from.x + (to.x - from.x) * t;
+    const y = from.y + (to.y - from.y) * t;
+    if (isRectBlocked(x, y, catSize, [rect], gap)) return true;
+  }
+  return false;
 }
 
 type PickArgs = {
@@ -40,12 +87,135 @@ export function pickTargetX({ viewportWidth, catWidth, blocked, random, preferre
   return null;
 }
 
-/** What Mitzu does next when idle. Small screens get fewer walks. */
+type Pick2DArgs = {
+  viewportWidth: number;
+  viewportHeight: number;
+  catSize: number;
+  /** Hard blocks (links, buttons, inputs). Never overlap these. */
+  controls: Rect[];
+  /** Soft blocks (paragraphs, headings, code blocks). Avoided when free margins exist. */
+  reading: Rect[];
+  random: () => number;
+  attempts?: number;
+};
+
+/**
+ * Picks an active 2D roaming target anywhere across the screen (up, down, left, right).
+ * Prefers open margins clear of both interactive controls and reading text, falling back
+ * to any control-free spot if the viewport is tightly packed.
+ */
+export function pickTarget2D({
+  viewportWidth,
+  viewportHeight,
+  catSize,
+  controls,
+  reading,
+  random,
+  attempts = 28,
+}: Pick2DArgs): Point | null {
+  const topMargin = 76;
+  const spanX = Math.max(0, viewportWidth - catSize - EDGE_MARGIN * 2);
+  const spanY = Math.max(0, viewportHeight - catSize - EDGE_MARGIN - topMargin);
+  let fallback: Point | null = null;
+
+  for (let i = 0; i < attempts; i += 1) {
+    const candidate = clampPoint(
+      {
+        x: EDGE_MARGIN + random() * spanX,
+        y: topMargin + random() * spanY,
+      },
+      viewportWidth,
+      viewportHeight,
+      catSize,
+      EDGE_MARGIN,
+      topMargin,
+    );
+    if (isRectBlocked(candidate.x, candidate.y, catSize, controls, 8)) continue;
+    if (!isRectBlocked(candidate.x, candidate.y, catSize, reading, 4)) return candidate;
+    if (!fallback) fallback = candidate;
+  }
+
+  // Fallback along side/bottom margins so Mitzu stays lively even on dense sections.
+  const marginCandidates: Point[] = [
+    { x: EDGE_MARGIN, y: topMargin + random() * spanY },
+    { x: viewportWidth - catSize - EDGE_MARGIN, y: topMargin + random() * spanY },
+    { x: EDGE_MARGIN + random() * spanX, y: viewportHeight - catSize - EDGE_MARGIN },
+  ];
+  for (const raw of marginCandidates) {
+    const pt = clampPoint(raw, viewportWidth, viewportHeight, catSize, EDGE_MARGIN, topMargin);
+    if (!isRectBlocked(pt.x, pt.y, catSize, controls, 6)) return pt;
+  }
+
+  return fallback;
+}
+
+/** What Mitzu does next when idle — weighted toward lively wandering while keeping occasional naps. */
 export function nextIdlePose(random: () => number, compact: boolean): Exclude<Pose, "happy"> {
   const roll = random();
-  const walk = compact ? 0.3 : 0.5;
+  const walk = compact ? 0.55 : 0.72;
   if (roll < walk) return "walk";
-  if (roll < walk + 0.22) return "sit";
-  if (roll < walk + 0.4) return "look";
+  if (roll < walk + 0.1) return "sit";
+  if (roll < walk + 0.18) return "look";
   return "sleep";
 }
+
+export type Side = "left" | "right";
+export type Level = "bottom" | "top";
+export type Perch = `${Level}-${Side}`;
+export type PerchAction = "rest" | "sleep" | "walk-across" | "crawl-up" | "slide-down";
+
+export const TOP_PERCH_MARGIN = 82;
+
+export function perchSide(perch: Perch): Side {
+  return perch.endsWith("left") ? "left" : "right";
+}
+
+export function perchLevel(perch: Perch): Level {
+  return perch.startsWith("top") ? "top" : "bottom";
+}
+
+/** Exact viewport coordinate for one of Mitzu's four calm resting corners (left/right, bottom/top). */
+export function perchPoint(
+  perch: Perch,
+  viewportWidth: number,
+  viewportHeight: number,
+  catSize: number,
+  margin = EDGE_MARGIN,
+  topMargin = TOP_PERCH_MARGIN,
+): Point {
+  const side = perchSide(perch);
+  const level = perchLevel(perch);
+  const x = side === "left" ? margin : Math.max(margin, viewportWidth - catSize - margin);
+  const y = level === "top" ? topMargin : Math.max(topMargin, viewportHeight - catSize - margin);
+  return { x, y };
+}
+
+/**
+ * Calm transition picker for Mitzu's side perches.
+ * Strongly favors sitting/sleeping peacefully on the left or right edge rather
+ * than wandering nonstop; moves either straight across left↔right, crawls up
+ * the current side wall, or slides down leaving brief claw marks.
+ */
+export function chooseNextPerchAction(
+  current: Perch,
+  random: () => number,
+): { action: PerchAction; target: Perch } {
+  const side = perchSide(current);
+  const level = perchLevel(current);
+  const oppositeSide: Side = side === "left" ? "right" : "left";
+  const roll = random();
+
+  if (roll < 0.42) return { action: "rest", target: current };
+  if (roll < 0.72) return { action: "sleep", target: current };
+
+  // Remaining 28%: calm movement between side perches.
+  const moveRoll = (roll - 0.72) / 0.28;
+  if (moveRoll < 0.56) {
+    return { action: "walk-across", target: `${level}-${oppositeSide}` };
+  }
+  if (level === "bottom") {
+    return { action: "crawl-up", target: `top-${side}` };
+  }
+  return { action: "slide-down", target: `bottom-${side}` };
+}
+
