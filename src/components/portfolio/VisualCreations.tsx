@@ -55,6 +55,7 @@ function MarqueeRow({
   const reduce = useReducedMotion() ?? false;
   const trackRef = useRef<HTMLDivElement | null>(null);
   const firstSetRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const offsetRef = useRef(0);
   const halfWidthRef = useRef(0);
   const hoveredRef = useRef(false);
@@ -93,10 +94,18 @@ function MarqueeRow({
 
   useEffect(() => {
     if (reduce) return;
+    const container = containerRef.current;
     let rafId = 0;
+    let running = false;
+    let inView = true;
     let lastTime = performance.now();
 
     const tick = (now: number) => {
+      if (!inView || document.hidden) {
+        running = false;
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
@@ -115,8 +124,47 @@ function MarqueeRow({
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const start = () => {
+      if (running || !inView || document.hidden) return;
+      running = true;
+      lastTime = performance.now();
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const stop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      running = false;
+    };
+
+    let observer: IntersectionObserver | null = null;
+    if (container && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          inView = entries.some((entry) => entry.isIntersecting);
+          if (inView) start();
+          else stop();
+        },
+        { rootMargin: "120px 0px" },
+      );
+      observer.observe(container);
+    } else {
+      start();
+    }
+
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else if (inView) start();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      stop();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [direction, normalizeOffset, pausedExternally, reduce, speedPxPerSec]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -223,6 +271,7 @@ function MarqueeRow({
 
   return (
     <div
+      ref={containerRef}
       className={cn(
         "relative w-full touch-pan-y select-none overflow-hidden py-2",
         dragging ? "cursor-grabbing" : "cursor-grab",

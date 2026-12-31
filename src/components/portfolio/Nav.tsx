@@ -61,9 +61,9 @@ export function Nav() {
   return (
     <header
       className={cn(
-        "fixed inset-x-0 top-0 z-40 border-b transition-colors duration-200",
+        "fixed inset-x-0 top-0 z-40 transform-gpu border-b transition-colors duration-200",
         scrolled || open
-          ? "border-border bg-background/92 backdrop-blur-md"
+          ? "border-border bg-background/95 backdrop-blur-md"
           : "border-transparent bg-transparent",
       )}
     >

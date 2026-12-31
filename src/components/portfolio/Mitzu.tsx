@@ -84,26 +84,48 @@ export function Mitzu() {
   const activeRef = useRef(false);
 
   useEffect(() => {
-    const checkVisibility = () => {
-      const aboutEl = document.getElementById("about");
-      let shouldShow = window.scrollY > 120;
-      if (aboutEl) {
-        const rect = aboutEl.getBoundingClientRect();
-        shouldShow = window.scrollY > 60 && rect.top <= window.innerHeight * 0.92;
-      }
-      if (playOpenRef.current) shouldShow = true;
+    let aboutReached = false;
+    const aboutEl = document.getElementById("about");
+
+    const syncVisibility = () => {
+      const shouldShow = playOpenRef.current
+        ? true
+        : aboutEl
+          ? window.scrollY > 60 && aboutReached
+          : window.scrollY > 120;
       if (activeRef.current !== shouldShow) {
         activeRef.current = shouldShow;
         setActive(shouldShow);
       }
     };
 
-    checkVisibility();
-    window.addEventListener("scroll", checkVisibility, { passive: true });
-    window.addEventListener("resize", checkVisibility);
+    let observer: IntersectionObserver | null = null;
+    if (aboutEl && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) {
+            aboutReached = entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight * 0.92;
+            syncVisibility();
+          }
+        },
+        { rootMargin: "0px 0px -8% 0px", threshold: 0 },
+      );
+      observer.observe(aboutEl);
+    }
+
+    const onScroll = () => {
+      if (!aboutEl && activeRef.current === (window.scrollY > 120)) return;
+      syncVisibility();
+    };
+
+    syncVisibility();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", syncVisibility);
     return () => {
-      window.removeEventListener("scroll", checkVisibility);
-      window.removeEventListener("resize", checkVisibility);
+      observer?.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", syncVisibility);
     };
   }, []);
 
@@ -314,11 +336,9 @@ export function Mitzu() {
       if (!activeRef.current || event.pointerType !== "mouse" || playOpenRef.current) return;
       // Ignore passive proximity hits during scrolling so Mitzu keeps walking smoothly.
       if (performance.now() < scrollingUntilRef.current) return;
-      const el = wrap.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
+      const half = (wrap.current ? catSize() : 64) / 2;
+      const cx = pos.current.x + half;
+      const cy = pos.current.y + half;
       const dist = Math.hypot(event.clientX - cx, event.clientY - cy);
       const near = dist < 110;
 

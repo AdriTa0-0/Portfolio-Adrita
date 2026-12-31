@@ -229,6 +229,7 @@ export function TypingMitzu() {
   const rightPupilRef = useRef<SVGCircleElement>(null);
 
   const [mounted, setMounted] = useState(false);
+  const [inView, setInView] = useState(true);
   const [cursorNear, setCursorNear] = useState(false);
   const [turbo, setTurbo] = useState(false);
   const [activeKey, setActiveKey] = useState<{ row: number; col: number } | null>(null);
@@ -250,15 +251,31 @@ export function TypingMitzu() {
   const targetRef = useRef({ x: 0, y: 1.5 });
   const currentRef = useRef({ x: 0, y: 1.5 });
   const nearRef = useRef(false);
+  const inViewRef = useRef(true);
   const seqRef = useRef(0);
   const letterIdxRef = useRef(0);
   const turboTimerRef = useRef(0);
   const popupTimersRef = useRef<number[]>([]);
 
-  const isTyping = !reduce && !cursorNear && lampOn;
+  const isTyping = !reduce && !cursorNear && lampOn && inView;
 
   useEffect(() => {
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.some((entry) => entry.isIntersecting);
+        inViewRef.current = visible;
+        setInView(visible);
+      },
+      { rootMargin: "80px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   const triggerLampBlackout = useCallback(() => {
@@ -331,26 +348,62 @@ export function TypingMitzu() {
     }
 
     let rafId = 0;
+    let rectDirty = true;
+    let cachedCenter = { cx: 0, cy: 0 };
+
+    const updateCenter = () => {
+      const el = stageRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      cachedCenter = {
+        cx: rect.left + rect.width * 0.44,
+        cy: rect.top + rect.height * 0.34,
+      };
+      rectDirty = false;
+    };
+
     const tick = () => {
+      if (!inViewRef.current || document.hidden) {
+        rafId = 0;
+        return;
+      }
       const cur = currentRef.current;
       const tgt = targetRef.current;
       cur.x = lerpValue(cur.x, tgt.x, 0.13);
       cur.y = lerpValue(cur.y, tgt.y, 0.13);
+      if (Math.abs(cur.x - tgt.x) < 0.01 && Math.abs(cur.y - tgt.y) < 0.01) {
+        cur.x = tgt.x;
+        cur.y = tgt.y;
+        applyEyePose(cur.x, cur.y);
+        rafId = 0;
+        return;
+      }
       applyEyePose(cur.x, cur.y);
       rafId = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
+
+    const wakeLoop = () => {
+      if (rafId || !inViewRef.current || document.hidden) return;
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const markRectDirty = () => {
+      rectDirty = true;
+    };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      const el = stageRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const cx = rect.left + rect.width * 0.44;
-      const cy = rect.top + rect.height * 0.34;
+      if (!inViewRef.current || event.pointerType !== "mouse") return;
+      if (rectDirty) updateCenter();
       // Smaller real-cat travel limits keep dark brown irises grounded & calm inside lids
-      const next = computePupilVector(event.clientX - cx, event.clientY - cy, 230, 3.1, 2.0);
+      const next = computePupilVector(
+        event.clientX - cachedCenter.cx,
+        event.clientY - cachedCenter.cy,
+        230,
+        3.1,
+        2.0,
+      );
       targetRef.current = { x: next.x, y: next.y };
+      wakeLoop();
       if (nearRef.current !== next.isNear) {
         nearRef.current = next.isNear;
         setCursorNear(next.isNear);
@@ -360,26 +413,43 @@ export function TypingMitzu() {
 
     const onWindowLeave = () => {
       targetRef.current = { x: 0, y: 1.45 };
+      wakeLoop();
       if (nearRef.current) {
         nearRef.current = false;
         setCursorNear(false);
       }
     };
 
+    const onVisibility = () => {
+      if (document.hidden && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!document.hidden && inViewRef.current) {
+        wakeLoop();
+      }
+    };
+
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("scroll", markRectDirty, { passive: true });
+    window.addEventListener("resize", markRectDirty);
     document.addEventListener("mouseleave", onWindowLeave);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("scroll", markRectDirty);
+      window.removeEventListener("resize", markRectDirty);
       document.removeEventListener("mouseleave", onWindowLeave);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [reduce]);
 
-  // Typing loop pauses automatically when cursor is near OR while the lamp is off.
+  // Typing loop pauses automatically when cursor is near, offscreen, or while the lamp is off.
   useEffect(() => {
     if (!isTyping) return;
     const intervalMs = turbo ? 230 : 540;
     const id = window.setInterval(() => {
+      if (document.hidden) return;
       const sideLeft = seqRef.current % 2 === 0;
       const row = Math.floor(Math.random() * 2);
       const col = sideLeft

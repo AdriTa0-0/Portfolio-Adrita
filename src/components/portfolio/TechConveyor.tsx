@@ -23,11 +23,15 @@ type ConveyorTrackProps = {
  */
 function ConveyorTrack({ items, direction, durationSec, tiltClass }: ConveyorTrackProps) {
   const reduce = useReducedMotion() ?? false;
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const tweenRef = useRef<gsap.core.Tween | null>(null);
+  const inViewRef = useRef(true);
+  const hoveredRef = useRef(false);
 
   useEffect(() => {
     const el = trackRef.current;
+    const container = containerRef.current;
     if (!el || reduce) return;
 
     const ctx = gsap.context(() => {
@@ -44,19 +48,50 @@ function ConveyorTrack({ items, direction, durationSec, tiltClass }: ConveyorTra
       });
     }, el);
 
+    const syncPlayback = () => {
+      const tween = tweenRef.current;
+      if (!tween) return;
+      if (inViewRef.current && !document.hidden) {
+        tween.play();
+        if (!hoveredRef.current) {
+          gsap.to(tween, { timeScale: 1, duration: 0.25, ease: "power2.out", overwrite: true });
+        }
+      } else {
+        tween.pause();
+      }
+    };
+
+    let observer: IntersectionObserver | null = null;
+    if (container && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          inViewRef.current = entries.some((entry) => entry.isIntersecting);
+          syncPlayback();
+        },
+        { rootMargin: "120px 0px" },
+      );
+      observer.observe(container);
+    }
+
+    document.addEventListener("visibilitychange", syncPlayback);
+
     return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", syncPlayback);
       tweenRef.current = null;
       ctx.revert();
     };
   }, [direction, durationSec, reduce]);
 
   const pauseSmooth = () => {
+    hoveredRef.current = true;
     if (!tweenRef.current) return;
     gsap.to(tweenRef.current, { timeScale: 0, duration: 0.35, ease: "power2.out", overwrite: true });
   };
 
   const resumeSmooth = () => {
-    if (!tweenRef.current) return;
+    hoveredRef.current = false;
+    if (!tweenRef.current || !inViewRef.current) return;
     gsap.to(tweenRef.current, { timeScale: 1, duration: 0.45, ease: "power2.out", overwrite: true });
   };
 
@@ -95,7 +130,7 @@ function ConveyorTrack({ items, direction, durationSec, tiltClass }: ConveyorTra
   );
 
   return (
-    <div className="relative w-full overflow-hidden py-5 [perspective:1100px]">
+    <div ref={containerRef} className="relative w-full overflow-hidden py-5 [perspective:1100px]">
       <div
         className={cn(
           "transition-transform duration-500 ease-out [transform-style:preserve-3d]",

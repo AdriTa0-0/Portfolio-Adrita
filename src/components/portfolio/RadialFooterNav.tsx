@@ -8,7 +8,13 @@ import {
   Palette,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   angleToWedgeIndex,
   computeEyePairOffset,
@@ -51,22 +57,40 @@ export function RadialFooterNav() {
   const eyeGroupRef = useRef<SVGGElement>(null);
   const eyeTargetRef = useRef({ x: 0, y: 0 });
   const eyeCurrentRef = useRef({ x: 0, y: 0 });
+  const rafRef = useRef(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  useEffect(() => {
-    let rafId = 0;
+  const startEyeLoop = useCallback(() => {
+    if (rafRef.current) return;
     const tick = () => {
       const cur = eyeCurrentRef.current;
       const tgt = eyeTargetRef.current;
       cur.x = lerpValue(cur.x, tgt.x, 0.16);
       cur.y = lerpValue(cur.y, tgt.y, 0.16);
+      if (Math.abs(cur.x - tgt.x) < 0.01 && Math.abs(cur.y - tgt.y) < 0.01) {
+        cur.x = tgt.x;
+        cur.y = tgt.y;
+        if (eyeGroupRef.current) {
+          eyeGroupRef.current.style.transform = `translate3d(${cur.x.toFixed(2)}px, ${cur.y.toFixed(2)}px, 0)`;
+        }
+        rafRef.current = 0;
+        return;
+      }
       if (eyeGroupRef.current) {
         eyeGroupRef.current.style.transform = `translate3d(${cur.x.toFixed(2)}px, ${cur.y.toFixed(2)}px, 0)`;
       }
-      rafId = window.requestAnimationFrame(tick);
+      rafRef.current = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    rafRef.current = window.requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
+    };
   }, []);
 
   const updateFromPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -78,6 +102,7 @@ export function RadialFooterNav() {
     const dist = Math.hypot(dx, dy);
 
     eyeTargetRef.current = computeEyePairOffset(dx, dy, 5.0);
+    startEyeLoop();
 
     if (dist > rect.width * 0.13 && dist < rect.width * 0.58) {
       setHoveredIdx(angleToWedgeIndex(dx, dy, RADIAL_ITEMS.length));
@@ -89,6 +114,7 @@ export function RadialFooterNav() {
   const resetPointer = () => {
     setHoveredIdx(null);
     eyeTargetRef.current = { x: 0, y: 0 };
+    startEyeLoop();
   };
 
   const handleSelect = (id: string) => {
@@ -113,7 +139,7 @@ export function RadialFooterNav() {
         onPointerLeave={resetPointer}
         aria-label="Circular footer navigation"
         role="navigation"
-        className="relative size-[176px] shrink-0 select-none rounded-full border border-white/75 bg-white/50 p-1.5 shadow-[0_18px_38px_-18px_rgba(74,66,122,0.28),inset_0_1px_1px_rgba(255,255,255,0.9)] backdrop-blur-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:size-[184px]"
+        className="relative size-[176px] shrink-0 transform-gpu select-none rounded-full border border-white/75 bg-white/50 p-1.5 shadow-[0_18px_38px_-18px_rgba(74,66,122,0.28),inset_0_1px_1px_rgba(255,255,255,0.9)] backdrop-blur-xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:size-[184px]"
       >
         {/* Ambient soft lavender glow behind the glass dial */}
         <span

@@ -351,20 +351,23 @@ export function Footer() {
       />
 
       {/* Soft lavender-tinted notebook graph paper body */}
-      <div
-        className="relative overflow-hidden px-6 pb-14 pt-12 lg:px-10"
-        style={{
-          backgroundColor: "#f3effc",
-          backgroundImage:
-            "linear-gradient(to right, rgba(120,104,178,0.13) 1px, transparent 1px), linear-gradient(to bottom, rgba(120,104,178,0.13) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
-        }}
-      >
-        <div className="mx-auto max-w-6xl">
-          {/* 3-part balanced spread: Closing note + socials | Desk nook art | Compact radial wheel */}
+      <div className="relative overflow-hidden bg-[#f3effc] px-6 pb-14 pt-12 lg:px-10">
+        {/* Background grid lines strictly behind all foreground content */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-0"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(120,104,178,0.13) 1px, transparent 1px), linear-gradient(to bottom, rgba(120,104,178,0.13) 1px, transparent 1px)",
+            backgroundSize: "24px 24px",
+          }}
+        />
+
+        <div className="relative z-10 mx-auto max-w-6xl">
+          {/* 3-part balanced spread: Closing note + socials | Larger opaque desk nook art | Compact radial wheel */}
           <div className="grid items-center gap-10 lg:grid-cols-12">
             {/* Left: Closing note with GitHub & LinkedIn moved up (Back to top removed) */}
-            <div className="space-y-3.5 lg:col-span-4">
+            <div className="space-y-3.5 lg:col-span-3">
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-plum">
                 Closing note
               </p>
@@ -400,8 +403,8 @@ export function Footer() {
               </div>
             </div>
 
-            {/* Center: Cozy Cat Desk Study Nook illustration blended seamlessly on graph paper */}
-            <div className="flex items-center justify-center lg:col-span-5">
+            {/* Center: Larger Cozy Cat Desk Study Nook illustration layered cleanly on top of grid lines */}
+            <div className="relative z-10 flex items-center justify-center lg:col-span-6">
               <img
                 src="/assets/aistudio/Cozy_Cat_Desk_Study_Nook_53be52e8.png"
                 alt="Cozy illustration of Adrita studying at her desk with a sleeping cat and warm lamp"
@@ -409,7 +412,7 @@ export function Footer() {
                 height={887}
                 loading="lazy"
                 referrerPolicy="no-referrer"
-                className="w-full max-w-[300px] select-none object-contain mix-blend-multiply sm:max-w-[340px]"
+                className="relative z-10 w-full max-w-[360px] select-none object-contain sm:max-w-[420px] lg:max-w-[460px]"
               />
             </div>
 
@@ -419,10 +422,10 @@ export function Footer() {
             </div>
           </div>
 
-          {/* Clean dashed notebook colophon */}
-          <div className="mt-10 flex items-center justify-center border-t border-dashed border-plum/25 pt-6 sm:justify-end">
+          {/* Stronger dashed notebook divider and centered copyright without trailing period */}
+          <div className="mt-10 flex items-center justify-center border-t-[1.5px] border-dashed border-plum/55 pt-6 text-center">
             <p className="text-sm text-muted-foreground">
-              © 2026 {identity.name}. All rights reserved.
+              © 2026 {identity.name}. All rights reserved
             </p>
           </div>
         </div>

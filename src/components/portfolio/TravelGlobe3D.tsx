@@ -390,20 +390,68 @@ export function TravelGlobe3D() {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
 
+    let hostW = Math.max(host.clientWidth, 160);
+    let hostH = Math.max(host.clientHeight, 160);
+    let running = false;
+
+    const scheduleNext = () => {
+      if (disposed || reduce || !inView || document.hidden) {
+        running = false;
+        return;
+      }
+      running = true;
+      if (isSoftwareGl) afterDraw(tick);
+      else frameId = requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (disposed || running || !inView || document.hidden) return;
+      running = true;
+      clock.getDelta();
+      frameId = requestAnimationFrame(tick);
+    };
+
+    const stopLoop = () => {
+      cancelAnimationFrame(frameId);
+      window.clearTimeout(frameId);
+      frameId = 0;
+      running = false;
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
         inView = entries.some((entry) => entry.isIntersecting);
+        if (inView) {
+          if (reduce) {
+            renderer.render(scene, camera);
+            updatePins(hostW, hostH);
+          } else {
+            startLoop();
+          }
+        } else {
+          stopLoop();
+        }
       },
       { threshold: 0.05 },
     );
     observer.observe(host);
 
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else if (inView && !reduce) startLoop();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     const resizeObserver = new ResizeObserver(() => {
-      const w = Math.max(host.clientWidth, 160);
-      const h = Math.max(host.clientHeight, 160);
-      camera.aspect = w / h;
+      hostW = Math.max(host.clientWidth, 160);
+      hostH = Math.max(host.clientHeight, 160);
+      camera.aspect = hostW / hostH;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(hostW, hostH);
+      if (reduce && inView) {
+        renderer.render(scene, camera);
+        updatePins(hostW, hostH);
+      }
     });
     resizeObserver.observe(host);
 
@@ -499,20 +547,22 @@ export function TravelGlobe3D() {
         }
 
         renderer.render(scene, camera);
-        updatePins(host.clientWidth, host.clientHeight);
+        updatePins(hostW, hostH);
       }
 
-      if (reduce) return;
-      if (isSoftwareGl) afterDraw(tick);
-      else frameId = requestAnimationFrame(tick);
+      if (reduce) {
+        running = false;
+        return;
+      }
+      scheduleNext();
     };
 
     tick();
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(frameId);
-      window.clearTimeout(frameId);
+      stopLoop();
+      document.removeEventListener("visibilitychange", onVisibility);
       host.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
