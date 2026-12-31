@@ -34,17 +34,17 @@ Sections that you'll find :
 
 ## Key Features
 
-### 🐈 Mitzu, the Cat Companion
+# 🐈 Mitzu, the Cat Companion
 An animated cat, named after my own, who walks, climbs, sits and naps around the page.
-### ♟️ Playable Chess
+# ♟️ Playable Chess
 Play against the computer, swap sides, undo a move or start a new game.
-### 🌐 3D Travel Globe
+# 🌐 3D Travel Globe
 Drag and spin a globe with pinned destinations.
-### 🖼️ Interactive Galleries
+# 🖼️ Interactive Galleries
 Drag or swipe through design work and click any piece to zoom in.
-### 📝 Sticky Notes
+# 📝 Sticky Notes
 A playful wall of to-dos, deadlines and favourite lines.
-### 📱 Responsive Design
+# 📱 Responsive Design
 Built to work across desktop and mobile screens.
 
 ---
