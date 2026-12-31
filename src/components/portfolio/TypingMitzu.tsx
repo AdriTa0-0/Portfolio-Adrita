@@ -1,9 +1,21 @@
 import { useReducedMotion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
-import happyFaceUrl from "@/assets/mitzu-happy-face.png";
-import happyPawLeftUrl from "@/assets/mitzu-happy-paw-l.png";
-import happyPawRightUrl from "@/assets/mitzu-happy-paw-r.png";
-import { computePupilVector, lerpValue } from "@/lib/radial-nav";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import natFaceUrl from "@/assets/mitzu-nat-face.png";
+import natPawLeftUrl from "@/assets/mitzu-nat-paw-l.png";
+import natPawRightUrl from "@/assets/mitzu-nat-paw-r.png";
+import {
+  computePupilVector,
+  getLampComplaint,
+  LAMP_PULL_THRESHOLD_PX,
+  lerpValue,
+} from "@/lib/radial-nav";
 import { cn } from "@/lib/utils";
 import { useSound } from "./providers";
 
@@ -68,22 +80,143 @@ const CAT_FACING_KEY_ROWS: ReadonlyArray<
   ],
 ];
 
-// Exact eye aperture centers in the 424x492 cropped happy Mitzu sprite.
-const LEFT_EYE = { cx: 108.87, cy: 157.09, rx: 22.5, ry: 16.5 };
-const RIGHT_EYE = { cx: 204.76, cy: 156.59, rx: 22.5, ry: 16.5 };
+// Exact natural eye socket centers in the 448x498 cropped Mitzu sprite.
+const LEFT_EYE = { cx: 123.75, cy: 160.25, rx: 23.5, ry: 18.5 };
+const RIGHT_EYE = { cx: 224.0, cy: 160.25, rx: 23.5, ry: 18.5 };
 
-function formatClock(date: Date): { hh: string; mm: string; colonOn: boolean } {
-  const hh = String(date.getHours()).padStart(2, "0");
-  const mm = String(date.getMinutes()).padStart(2, "0");
-  return { hh, mm, colonOn: date.getSeconds() % 2 === 0 };
+/** Cute miniature desk table lamp with a draggable/clickable beaded pull-cord string. */
+function PullCordDeskLamp({
+  lampOn,
+  cordStretch,
+  tugging,
+  onCordPointerDown,
+  onCordPointerMove,
+  onCordPointerUp,
+  onCordKeyActivate,
+}: {
+  lampOn: boolean;
+  cordStretch: number;
+  tugging: boolean;
+  onCordPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => void;
+  onCordPointerMove: (e: ReactPointerEvent<HTMLButtonElement>) => void;
+  onCordPointerUp: (e: ReactPointerEvent<HTMLButtonElement>) => void;
+  onCordKeyActivate: () => void;
+}) {
+  const cordLen = 28 + cordStretch + (tugging ? 9 : 0);
+
+  return (
+    <div className="relative mb-0.5 flex shrink-0 flex-col items-center">
+      {/* Soft warm light glow halo when lamp is on */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute -top-2 left-1/2 -z-10 size-16 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,222,138,0.65)_0%,rgba(255,232,175,0.22)_50%,transparent_76%)] transition-opacity duration-200",
+          lampOn ? "opacity-100" : "opacity-0",
+        )}
+      />
+
+      {/* Lamp SVG fixture */}
+      <svg viewBox="0 0 60 66" className="h-[62px] w-[56px] overflow-visible" aria-hidden>
+        <defs>
+          <linearGradient id="lampShadeOn" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#fffdf7" />
+            <stop offset="68%" stopColor="#f8edd8" />
+            <stop offset="100%" stopColor="#f0d9ad" />
+          </linearGradient>
+          <linearGradient id="lampShadeOff" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#e3deec" />
+            <stop offset="100%" stopColor="#b8b0cc" />
+          </linearGradient>
+          <linearGradient id="lampBeam" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="rgba(255,223,132,0.48)" />
+            <stop offset="100%" stopColor="rgba(255,223,132,0)" />
+          </linearGradient>
+        </defs>
+
+        {/* Soft downward amber light cone */}
+        <polygon
+          points="10,27 42,27 54,58 -2,58"
+          fill="url(#lampBeam)"
+          className={cn("transition-opacity duration-200", lampOn ? "opacity-100" : "opacity-0")}
+        />
+
+        {/* Slim plum stand & weighted round base */}
+        <rect x="24" y="26" width="4" height="31" rx="2" fill="#5e5480" />
+        <ellipse cx="26" cy="58" rx="14" ry="4.2" fill="#463e63" />
+        <ellipse cx="26" cy="56.5" rx="12" ry="3.2" fill="#6b618f" />
+
+        {/* Little warm glowing bulb */}
+        <circle
+          cx="26"
+          cy="28"
+          r="5"
+          fill={lampOn ? "#fff5c2" : "#9d96b3"}
+          className="transition-colors duration-200"
+        />
+
+        {/* Bell lampshade */}
+        <path
+          d="M14 13 C14 7 38 7 38 13 L45 27 H7 Z"
+          fill={lampOn ? "url(#lampShadeOn)" : "url(#lampShadeOff)"}
+          stroke={lampOn ? "#d9c297" : "#8b82a5"}
+          strokeWidth="1.2"
+          strokeLinejoin="round"
+        />
+        {/* Little finial knob on top */}
+        <circle cx="26" cy="7.5" r="2.2" fill="#6b618f" />
+
+        {/* Pull cord hanging cleanly from right inner rim */}
+        <line
+          x1="36"
+          y1="27"
+          x2="36"
+          y2={27 + cordLen}
+          stroke="#6b618f"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          className="transition-all duration-150"
+        />
+        {/* Tiny pull bead handle */}
+        <circle
+          cx="36"
+          cy={27 + cordLen}
+          r="3.6"
+          fill={lampOn ? "#e6a86a" : "#8f86ad"}
+          stroke="#4b4368"
+          strokeWidth="1"
+          className="transition-all duration-150"
+        />
+      </svg>
+
+      {/* Interactive pull-cord hit target (drag down OR click / Enter) */}
+      <button
+        type="button"
+        onPointerDown={onCordPointerDown}
+        onPointerMove={onCordPointerMove}
+        onPointerUp={onCordPointerUp}
+        onPointerCancel={onCordPointerUp}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onCordKeyActivate();
+          }
+        }}
+        aria-label="Pull desk lamp cord to turn off the light"
+        title="Pull me!"
+        className="group/cord absolute -bottom-3 right-0 z-40 h-14 w-9 cursor-grab rounded-full focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
+      >
+        <span className="sr-only">Pull desk lamp cord</span>
+      </button>
+    </div>
+  );
 }
 
 /**
- * Compact, centered Hero desk scene featuring a smiling glasses-free Mitzu.
- * Her real fluffy front paws sit visually ON TOP of a 180°-rotated, tilted 3D
- * mechanical keyboard facing her side. Moving the cursor near pauses typing
- * and smoothly glides her glossy live pupils toward the pointer at 60fps;
- * when the cursor leaves, her gaze eases gently downward and typing resumes.
+ * Compact, centered Hero desk scene featuring calm, natural Mitzu (no blush,
+ * smaller dark brown-and-black kitten eyes, crisp white whiskers). Her real
+ * fluffy front paws rest ON TOP of a 180°-rotated cat-facing keyboard, beside
+ * an interactive pull-cord desk lamp that briefly blacks out the screen before
+ * Mitzu turns it right back on with a rotating funny line.
  */
 export function TypingMitzu() {
   const reduce = useReducedMotion() ?? false;
@@ -92,42 +225,108 @@ export function TypingMitzu() {
   const stageRef = useRef<HTMLDivElement>(null);
   const leftIrisRef = useRef<SVGGElement>(null);
   const rightIrisRef = useRef<SVGGElement>(null);
+  const leftPupilRef = useRef<SVGCircleElement>(null);
+  const rightPupilRef = useRef<SVGCircleElement>(null);
 
-  const [clock, setClock] = useState<{ hh: string; mm: string; colonOn: boolean } | null>(null);
+  const [mounted, setMounted] = useState(false);
   const [cursorNear, setCursorNear] = useState(false);
   const [turbo, setTurbo] = useState(false);
   const [activeKey, setActiveKey] = useState<{ row: number; col: number } | null>(null);
   const [popups, setPopups] = useState<KeyPopup[]>([]);
 
-  const targetRef = useRef({ x: 0, y: 3.3 });
-  const currentRef = useRef({ x: 0, y: 3.3 });
+  // Interactive pull-cord table lamp state
+  const [lampOn, setLampOn] = useState(true);
+  const [cordStretch, setCordStretch] = useState(0);
+  const [tugging, setTugging] = useState(false);
+  const [complaint, setComplaint] = useState<string | null>(null);
+
+  const dragStartYRef = useRef<number | null>(null);
+  const draggedEnoughRef = useRef(false);
+  const relightTimerRef = useRef(0);
+  const tugTimerRef = useRef(0);
+  const complaintTimerRef = useRef(0);
+  const complaintIdxRef = useRef(0);
+
+  const targetRef = useRef({ x: 0, y: 1.5 });
+  const currentRef = useRef({ x: 0, y: 1.5 });
   const nearRef = useRef(false);
   const seqRef = useRef(0);
   const letterIdxRef = useRef(0);
   const turboTimerRef = useRef(0);
   const popupTimersRef = useRef<number[]>([]);
 
-  const isTyping = !reduce && !cursorNear;
+  const isTyping = !reduce && !cursorNear && lampOn;
 
-  // Live visitor local clock (client-hydrated).
   useEffect(() => {
-    setClock(formatClock(new Date()));
-    const id = window.setInterval(() => setClock(formatClock(new Date())), 1000);
-    return () => window.clearInterval(id);
+    setMounted(true);
   }, []);
 
-  // Continuous 60fps damped eyeball rotation toward cursor (or down at keyboard when away).
+  const triggerLampBlackout = useCallback(() => {
+    if (!lampOn) return;
+    pop();
+    setLampOn(false);
+    setActiveKey(null);
+    setComplaint(null);
+    window.clearTimeout(relightTimerRef.current);
+    window.clearTimeout(tugTimerRef.current);
+    window.clearTimeout(complaintTimerRef.current);
+
+    // Mitzu reaches over and snaps the lamp right back ON!
+    relightTimerRef.current = window.setTimeout(() => {
+      setTugging(true);
+      setLampOn(true);
+      meow();
+      const line = getLampComplaint(complaintIdxRef.current);
+      complaintIdxRef.current += 1;
+      setComplaint(line);
+
+      tugTimerRef.current = window.setTimeout(() => setTugging(false), 260);
+      complaintTimerRef.current = window.setTimeout(() => setComplaint(null), 3200);
+    }, 1050);
+  }, [lampOn, meow, pop]);
+
+  const handleCordPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragStartYRef.current = event.clientY;
+    draggedEnoughRef.current = false;
+  };
+
+  const handleCordPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (dragStartYRef.current === null) return;
+    const dy = Math.max(0, Math.min(26, event.clientY - dragStartYRef.current));
+    setCordStretch(dy);
+    if (dy >= LAMP_PULL_THRESHOLD_PX) {
+      draggedEnoughRef.current = true;
+    }
+  };
+
+  const handleCordPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    const wasDragging = dragStartYRef.current !== null;
+    dragStartYRef.current = null;
+    setCordStretch(0);
+    if (wasDragging) {
+      // Trigger on either a real downward pull OR a quick click/tap!
+      triggerLampBlackout();
+    }
+  };
+
+  // Continuous 60fps smooth eye tracking with subtle real-cat travel (no bulging sclera).
   useEffect(() => {
-    const applyTransform = (x: number, y: number) => {
-      const t = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
-      if (leftIrisRef.current) leftIrisRef.current.style.transform = t;
-      if (rightIrisRef.current) rightIrisRef.current.style.transform = t;
+    const applyEyePose = (x: number, y: number) => {
+      const irisT = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+      const pupilT = `translate3d(${(x * 0.45).toFixed(2)}px, ${(y * 0.45).toFixed(2)}px, 0)`;
+      if (leftIrisRef.current) leftIrisRef.current.style.transform = irisT;
+      if (rightIrisRef.current) rightIrisRef.current.style.transform = irisT;
+      if (leftPupilRef.current) leftPupilRef.current.style.transform = pupilT;
+      if (rightPupilRef.current) rightPupilRef.current.style.transform = pupilT;
     };
 
-    applyTransform(currentRef.current.x, currentRef.current.y);
+    applyEyePose(currentRef.current.x, currentRef.current.y);
 
     if (reduce) {
-      applyTransform(0, 2.2);
+      applyEyePose(0, 1.2);
       return;
     }
 
@@ -137,7 +336,7 @@ export function TypingMitzu() {
       const tgt = targetRef.current;
       cur.x = lerpValue(cur.x, tgt.x, 0.13);
       cur.y = lerpValue(cur.y, tgt.y, 0.13);
-      applyTransform(cur.x, cur.y);
+      applyEyePose(cur.x, cur.y);
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
@@ -149,7 +348,8 @@ export function TypingMitzu() {
       const rect = el.getBoundingClientRect();
       const cx = rect.left + rect.width * 0.44;
       const cy = rect.top + rect.height * 0.34;
-      const next = computePupilVector(event.clientX - cx, event.clientY - cy, 230, 7.6, 4.4);
+      // Smaller real-cat travel limits keep dark brown irises grounded & calm inside lids
+      const next = computePupilVector(event.clientX - cx, event.clientY - cy, 230, 3.1, 2.0);
       targetRef.current = { x: next.x, y: next.y };
       if (nearRef.current !== next.isNear) {
         nearRef.current = next.isNear;
@@ -159,7 +359,7 @@ export function TypingMitzu() {
     };
 
     const onWindowLeave = () => {
-      targetRef.current = { x: 0, y: 3.3 };
+      targetRef.current = { x: 0, y: 1.45 };
       if (nearRef.current) {
         nearRef.current = false;
         setCursorNear(false);
@@ -175,7 +375,7 @@ export function TypingMitzu() {
     };
   }, [reduce]);
 
-  // Key press depressions & floating keycaps run strictly while actively typing.
+  // Typing loop pauses automatically when cursor is near OR while the lamp is off.
   useEffect(() => {
     if (!isTyping) return;
     const intervalMs = turbo ? 230 : 540;
@@ -209,12 +409,16 @@ export function TypingMitzu() {
   useEffect(() => {
     return () => {
       window.clearTimeout(turboTimerRef.current);
+      window.clearTimeout(relightTimerRef.current);
+      window.clearTimeout(tugTimerRef.current);
+      window.clearTimeout(complaintTimerRef.current);
       for (const tid of popupTimersRef.current) window.clearTimeout(tid);
       popupTimersRef.current = [];
     };
   }, []);
 
   const triggerPetOrBurst = () => {
+    if (!lampOn) return;
     pop();
     meow();
     setTurbo(true);
@@ -222,106 +426,143 @@ export function TypingMitzu() {
     turboTimerRef.current = window.setTimeout(() => setTurbo(false), 2000);
   };
 
+  const statusText = complaint ?? (cursorNear ? "meow? ♡" : turbo ? "tap tap!" : "typing…");
+  const showBubble = Boolean(complaint) || cursorNear;
+
   return (
     <div
       ref={stageRef}
-      className="fade-up mx-auto mt-6 w-full max-w-[330px] [animation-delay:0.26s]"
+      className="fade-up relative mx-auto mt-6 w-full max-w-[344px] [animation-delay:0.26s]"
     >
-      <button
-        type="button"
-        onClick={triggerPetOrBurst}
-        aria-label="Smiling Mitzu typing at her desk. Move cursor near to get her attention, or click her."
-        className="group relative flex w-full cursor-pointer flex-col items-center rounded-2xl px-2 pb-2 pt-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {/* Happy smiling Mitzu (rock-still head & body) with live SVG eyeballs behind her real lashes */}
-        <div className="relative z-20 -mb-[30px] aspect-[424/492] w-[158px] sm:w-[170px]">
+      {/* Full-page dim blackout overlay when visitor pulls the lamp cord */}
+      {mounted
+        ? createPortal(
+            <div
+              aria-hidden
+              className={cn(
+                "pointer-events-none fixed inset-0 z-50 bg-[#0d0a18]/88 transition-opacity duration-200",
+                lampOn ? "opacity-0" : "opacity-100",
+              )}
+            />,
+            document.body,
+          )
+        : null}
+
+      <div className="group relative flex w-full flex-col items-center rounded-2xl px-2 pb-2 pt-1">
+        {/* Clickable calm natural Mitzu (rock-still head & body) */}
+        <button
+          type="button"
+          onClick={triggerPetOrBurst}
+          aria-label="Mitzu typing at her desk. Move cursor near to get her attention, or click her."
+          className="relative z-20 -mb-[30px] aspect-[448/498] w-[162px] cursor-pointer focus-visible:outline-2 focus-visible:outline-ring sm:w-[174px]"
+        >
           <svg
-            viewBox="0 0 424 492"
+            viewBox="0 0 448 498"
             aria-hidden
             className="pointer-events-none absolute inset-0 size-full"
           >
             <defs>
-              <radialGradient id="mitzuSclera" cx="50%" cy="60%" r="55%">
-                <stop offset="0%" stopColor="#fdfdff" />
-                <stop offset="72%" stopColor="#eff3fa" />
-                <stop offset="100%" stopColor="#cfd8e8" />
+              {/* Soft warm shaded sclera — never stark glaring white */}
+              <radialGradient id="natSclera" cx="50%" cy="62%" r="58%">
+                <stop offset="0%" stopColor="#efe8e0" />
+                <stop offset="72%" stopColor="#d2c6bb" />
+                <stop offset="100%" stopColor="#9c8d81" />
               </radialGradient>
-              <radialGradient id="mitzuIris" cx="42%" cy="38%" r="62%">
-                <stop offset="0%" stopColor="#8ed4ff" />
-                <stop offset="48%" stopColor="#3c92df" />
-                <stop offset="88%" stopColor="#1b5494" />
-                <stop offset="100%" stopColor="#133a69" />
+              {/* Rich natural espresso brown-to-dark-black kitten iris */}
+              <radialGradient id="natIris" cx="44%" cy="40%" r="60%">
+                <stop offset="0%" stopColor="#7a5337" />
+                <stop offset="48%" stopColor="#4f331f" />
+                <stop offset="86%" stopColor="#26160c" />
+                <stop offset="100%" stopColor="#140b06" />
               </radialGradient>
-              <clipPath id="mitzuLeftEyeClip">
+              <clipPath id="natLeftEyeClip">
                 <ellipse cx={LEFT_EYE.cx} cy={LEFT_EYE.cy} rx={LEFT_EYE.rx} ry={LEFT_EYE.ry} />
               </clipPath>
-              <clipPath id="mitzuRightEyeClip">
+              <clipPath id="natRightEyeClip">
                 <ellipse cx={RIGHT_EYE.cx} cy={RIGHT_EYE.cy} rx={RIGHT_EYE.rx} ry={RIGHT_EYE.ry} />
               </clipPath>
             </defs>
 
-            {/* Left eye socket + smooth live iris */}
+            {/* Left eye socket + natural brown/black iris + parallax pupil */}
             <ellipse
               cx={LEFT_EYE.cx}
               cy={LEFT_EYE.cy}
               rx={LEFT_EYE.rx}
               ry={LEFT_EYE.ry}
-              fill="url(#mitzuSclera)"
+              fill="url(#natSclera)"
             />
-            <g clipPath="url(#mitzuLeftEyeClip)">
+            <g clipPath="url(#natLeftEyeClip)">
               <g ref={leftIrisRef}>
-                <circle cx={LEFT_EYE.cx} cy={LEFT_EYE.cy} r={11.8} fill="url(#mitzuIris)" />
-                <circle cx={LEFT_EYE.cx} cy={LEFT_EYE.cy + 0.4} r={6.2} fill="#10182b" />
-                <circle cx={LEFT_EYE.cx - 3.6} cy={LEFT_EYE.cy - 3.6} r={3.1} fill="#ffffff" />
-                <circle cx={LEFT_EYE.cx + 3.4} cy={LEFT_EYE.cy + 3.4} r={1.35} fill="#e8f5ff" />
+                <circle cx={LEFT_EYE.cx} cy={LEFT_EYE.cy} r={17.2} fill="url(#natIris)" />
+                <circle
+                  ref={leftPupilRef}
+                  cx={LEFT_EYE.cx}
+                  cy={LEFT_EYE.cy + 0.4}
+                  r={10.2}
+                  fill="#0c0806"
+                />
+                <circle cx={LEFT_EYE.cx - 4.4} cy={LEFT_EYE.cy - 4.6} r={3.4} fill="#fffdf8" />
+                <circle cx={LEFT_EYE.cx + 4.8} cy={LEFT_EYE.cy + 4.2} r={1.25} fill="#e8dfd6" />
               </g>
             </g>
 
-            {/* Right eye socket + smooth live iris */}
+            {/* Right eye socket + natural brown/black iris + parallax pupil */}
             <ellipse
               cx={RIGHT_EYE.cx}
               cy={RIGHT_EYE.cy}
               rx={RIGHT_EYE.rx}
               ry={RIGHT_EYE.ry}
-              fill="url(#mitzuSclera)"
+              fill="url(#natSclera)"
             />
-            <g clipPath="url(#mitzuRightEyeClip)">
+            <g clipPath="url(#natRightEyeClip)">
               <g ref={rightIrisRef}>
-                <circle cx={RIGHT_EYE.cx} cy={RIGHT_EYE.cy} r={11.8} fill="url(#mitzuIris)" />
-                <circle cx={RIGHT_EYE.cx} cy={RIGHT_EYE.cy + 0.4} r={6.2} fill="#10182b" />
-                <circle cx={RIGHT_EYE.cx - 3.6} cy={RIGHT_EYE.cy - 3.6} r={3.1} fill="#ffffff" />
-                <circle cx={RIGHT_EYE.cx + 3.4} cy={RIGHT_EYE.cy + 3.4} r={1.35} fill="#e8f5ff" />
+                <circle cx={RIGHT_EYE.cx} cy={RIGHT_EYE.cy} r={17.2} fill="url(#natIris)" />
+                <circle
+                  ref={rightPupilRef}
+                  cx={RIGHT_EYE.cx}
+                  cy={RIGHT_EYE.cy + 0.4}
+                  r={10.2}
+                  fill="#0c0806"
+                />
+                <circle cx={RIGHT_EYE.cx - 4.4} cy={RIGHT_EYE.cy - 4.6} r={3.4} fill="#fffdf8" />
+                <circle cx={RIGHT_EYE.cx + 4.8} cy={RIGHT_EYE.cy + 4.2} r={1.25} fill="#e8dfd6" />
               </g>
             </g>
           </svg>
 
-          {/* Real happy face, eyelashes, cheeks, smile, bowtie, daisy, tail & lower body */}
+          {/* Real blush-free face, dark lashes, crisp white whiskers, bowtie, daisy, tail & lower body */}
           <img
-            src={happyFaceUrl}
+            src={natFaceUrl}
             alt=""
-            width={424}
-            height={492}
+            width={448}
+            height={498}
             draggable={false}
             referrerPolicy="no-referrer"
             className="pointer-events-none relative z-10 size-full select-none object-contain object-bottom"
           />
 
-          {/* Subtle playful whisper bubble */}
+          {/* Speech bubble for cursor attention OR funny lamp complaint */}
           <span
-            aria-hidden
+            role="status"
+            aria-live="polite"
             className={cn(
-              "pointer-events-none absolute -right-4 top-6 z-20 rounded-full border border-border bg-card/95 px-2 py-0.5 font-mono text-[9.5px] text-plum shadow-xs transition-opacity duration-200",
-              cursorNear ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+              "pointer-events-none absolute left-[78%] top-3 z-30 w-max max-w-[168px] -translate-x-1/4 rounded-xl border bg-card/98 px-2.5 py-1 text-center font-mono text-[10px] leading-snug shadow-sm transition-all duration-200 sm:left-[88%] sm:translate-x-0",
+              complaint
+                ? "border-primary/35 font-medium text-ink opacity-100"
+                : "border-border text-plum",
+              showBubble
+                ? "translate-y-0 opacity-100"
+                : "translate-y-1 opacity-0 group-hover:translate-y-0 group-hover:opacity-100",
             )}
           >
-            {cursorNear ? "meow? ♡" : turbo ? "tap tap!" : "typing…"}
+            {statusText}
           </span>
-        </div>
+        </button>
 
-        {/* Desk row: mouse pad (left) + 180° cat-facing tilted keyboard (center) + live clock (right) */}
+        {/* Desk row: mouse pad (left) + 180° cat-facing keyboard (center) + pull-cord lamp (right) */}
         <div className="relative z-30 flex w-full items-end justify-center gap-2 sm:gap-2.5">
           {/* Simple rounded mouse on a soft pastel pad */}
-          <div aria-hidden className="relative mb-1.5 flex shrink-0 flex-col items-center">
+          <div aria-hidden className="relative mb-2 flex shrink-0 flex-col items-center">
             <div className="relative flex h-5 w-10 items-center justify-center rounded-full border border-[#e6b9ae] bg-[#f4d4ca] shadow-[0_2.5px_0_#d8a496]">
               <span className="absolute left-1.5 top-1 size-1 rounded-full bg-[#8fb88f]" />
               <div className="relative -mt-2.5 h-6 w-4 rounded-[8px] border border-[#cfc9de] bg-[#faf9fd] shadow-[0_3px_5px_-2px_rgba(22,19,40,0.22)]">
@@ -344,7 +585,7 @@ export function TypingMitzu() {
               </span>
             ))}
 
-            {/* Keyboard chassis tilted away toward Mitzu (spacebar at top nearest her!) */}
+            {/* Keyboard chassis tilted away toward Mitzu (spacebar row at top nearest her!) */}
             <div className="relative [perspective:320px]">
               <div
                 className="relative flex flex-col gap-[3px] rounded-xl border border-[#2d2742] bg-[#433c5d] p-1.5 pb-2 shadow-[0_6px_0_#2a243d,0_12px_20px_-10px_rgba(22,19,40,0.38)]"
@@ -378,7 +619,7 @@ export function TypingMitzu() {
 
               {/* Foreground real fluffy front paws resting clearly ON TOP of the upper key rows */}
               <img
-                src={happyPawLeftUrl}
+                src={natPawLeftUrl}
                 alt=""
                 draggable={false}
                 referrerPolicy="no-referrer"
@@ -391,7 +632,7 @@ export function TypingMitzu() {
                 )}
               />
               <img
-                src={happyPawRightUrl}
+                src={natPawRightUrl}
                 alt=""
                 draggable={false}
                 referrerPolicy="no-referrer"
@@ -406,30 +647,18 @@ export function TypingMitzu() {
             </div>
           </div>
 
-          {/* Live local clock styled like a tiny retro desk display */}
-          <div
-            aria-label={clock ? `Local time ${clock.hh}:${clock.mm}` : "Local time"}
-            className="relative mb-1.5 flex shrink-0 flex-col items-center rounded-lg border border-[#d6d1e6] bg-[#faf9fd] px-2 py-1 shadow-[0_2.5px_0_#cfc9de,0_8px_14px_-8px_rgba(22,19,40,0.2)]"
-          >
-            <span
-              aria-hidden
-              className="absolute -top-1 right-1.5 h-1 w-1.5 rounded-t-sm bg-[#e8a898]"
-            />
-            <span className="font-mono text-[11px] font-medium leading-none tracking-wider tabular-nums text-ink">
-              {clock ? (
-                <>
-                  {clock.hh}
-                  <span className={clock.colonOn ? "opacity-100" : "opacity-25"}>:</span>
-                  {clock.mm}
-                </>
-              ) : (
-                "--:--"
-              )}
-            </span>
-            <span aria-hidden className="mt-1 h-[2.5px] w-full rounded-full bg-[#e39b8f]/85" />
-          </div>
+          {/* Cute interactive table lamp with long pull-cord string replacing the desk clock */}
+          <PullCordDeskLamp
+            lampOn={lampOn}
+            cordStretch={cordStretch}
+            tugging={tugging}
+            onCordPointerDown={handleCordPointerDown}
+            onCordPointerMove={handleCordPointerMove}
+            onCordPointerUp={handleCordPointerUp}
+            onCordKeyActivate={triggerLampBlackout}
+          />
         </div>
-      </button>
+      </div>
     </div>
   );
 }

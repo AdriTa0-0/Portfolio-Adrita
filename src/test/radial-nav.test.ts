@@ -5,6 +5,8 @@ import {
   computeMitzuGaze,
   computePupilVector,
   describeWedgePath,
+  getLampComplaint,
+  LAMP_COMPLAINT_LINES,
   lerpValue,
   polarToCartesian,
 } from "@/lib/radial-nav";
@@ -78,5 +80,12 @@ describe("radial-nav helpers", () => {
     const largePath = describeWedgePath(100, 100, 52, 92, 0, 220);
     expect(largePath).toContain(" 1 1 ");
     expect(largePath).toContain(" 1 0 ");
+  });
+
+  it("rotates funny lamp complaint lines starting with the requested line", () => {
+    expect(getLampComplaint(0)).toBe("Human, I WASN'T DONE typing!");
+    expect(getLampComplaint(1)).toBe(LAMP_COMPLAINT_LINES[1]);
+    expect(getLampComplaint(LAMP_COMPLAINT_LINES.length)).toBe(LAMP_COMPLAINT_LINES[0]);
+    expect(getLampComplaint(-1)).toBe(LAMP_COMPLAINT_LINES[LAMP_COMPLAINT_LINES.length - 1]);
   });
 });

@@ -112,3 +112,19 @@ export function computePupilVector(
 export function lerpValue(current: number, target: number, factor = 0.14): number {
   return current + (target - current) * factor;
 }
+
+export const LAMP_COMPLAINT_LINES = [
+  "Human, I WASN'T DONE typing!",
+  "Hey! I was debugging that!",
+  "Do NOT touch my desk lamp.",
+  "Meow!! Lights back ON, please.",
+  "Rude. Almost pushed to main.",
+] as const;
+
+export const LAMP_PULL_THRESHOLD_PX = 14;
+
+/** Picks the next rotating complaint message when Mitzu snaps the lamp back on. */
+export function getLampComplaint(index: number): string {
+  const safeIdx = ((index % LAMP_COMPLAINT_LINES.length) + LAMP_COMPLAINT_LINES.length) % LAMP_COMPLAINT_LINES.length;
+  return LAMP_COMPLAINT_LINES[safeIdx] ?? LAMP_COMPLAINT_LINES[0];
+}

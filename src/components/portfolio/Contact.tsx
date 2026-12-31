@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Github, Linkedin, LoaderCircle, Send } from "lucide-react";
+import { Github, Linkedin, LoaderCircle, Send } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import stampUrl from "@/assets/mitzu-sit.webp";
 import { contact, footerLine, identity } from "@/content/portfolio";
@@ -331,70 +331,100 @@ export function Contact() {
 
 export function Footer() {
   const socialLink =
-    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:bg-lavender-soft hover:text-ink";
+    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-plum/20 bg-white/75 px-3.5 py-2 text-sm font-medium text-ink shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:bg-white";
+
+  // Seamless repeating scalloped wave matching reference shape in calm lavender-plum tone
+  const waveSvg = encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="22" viewBox="0 0 64 22"><path d="M0,12 Q16,22 32,12 T64,12 L64,22 L0,22 Z" fill="#f3effc"/><path d="M0,12 Q16,22 32,12 T64,12" fill="none" stroke="rgba(110,96,162,0.28)" stroke-width="1.4"/></svg>`,
+  );
 
   return (
-    <footer className="relative overflow-hidden border-t border-border bg-[radial-gradient(ellipse_at_78%_42%,rgba(220,213,245,0.4),rgba(232,240,252,0.2)_45%,var(--color-background)_78%)] px-6 pb-16 pt-12 lg:px-10">
-      <div className="mx-auto max-w-6xl">
-        {/* Closing spread with petite glassmorphic radial navigation */}
-        <div className="flex flex-col items-start justify-between gap-10 md:flex-row md:items-center">
-          <div className="max-w-md space-y-3.5">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-plum">
-              Closing note
-            </p>
-            <h2 className="font-display text-3xl font-medium italic tracking-tight text-ink sm:text-4xl">
-              {identity.name}
-            </h2>
-            <p className="text-base leading-relaxed text-muted-foreground">
-              {footerLine}
-            </p>
-            <div className="pt-1.5">
-              <button
-                type="button"
-                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-border bg-card/85 px-4 py-2 text-sm font-medium text-ink shadow-xs backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-lavender-soft"
-              >
-                Back to top
-                <ArrowUp className="size-4 transition-transform duration-200 group-hover:-translate-y-0.5" />
-              </button>
+    <footer className="relative bg-lavender-soft/65 pt-5">
+      {/* Seamless scalloped wavy top border ("dheu dheu" effect) */}
+      <div
+        aria-hidden
+        className="pointer-events-none h-[22px] w-full bg-repeat-x"
+        style={{
+          backgroundImage: `url("data:image/svg+xml,${waveSvg}")`,
+          backgroundSize: "64px 22px",
+        }}
+      />
+
+      {/* Soft lavender-tinted notebook graph paper body */}
+      <div
+        className="relative overflow-hidden px-6 pb-14 pt-12 lg:px-10"
+        style={{
+          backgroundColor: "#f3effc",
+          backgroundImage:
+            "linear-gradient(to right, rgba(120,104,178,0.13) 1px, transparent 1px), linear-gradient(to bottom, rgba(120,104,178,0.13) 1px, transparent 1px)",
+          backgroundSize: "24px 24px",
+        }}
+      >
+        <div className="mx-auto max-w-6xl">
+          {/* 3-part balanced spread: Closing note + socials | Desk nook art | Compact radial wheel */}
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            {/* Left: Closing note with GitHub & LinkedIn moved up (Back to top removed) */}
+            <div className="space-y-3.5 lg:col-span-4">
+              <p className="font-mono text-xs uppercase tracking-[0.16em] text-plum">
+                Closing note
+              </p>
+              <h2 className="font-display text-3xl font-medium italic tracking-tight text-ink sm:text-4xl">
+                {identity.name}
+              </h2>
+              <p className="max-w-xs text-base leading-relaxed text-muted-foreground">
+                {footerLine}
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
+                {identity.githubUrl ? (
+                  <a
+                    href={identity.githubUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={socialLink}
+                    aria-label="GitHub (opens in a new tab)"
+                  >
+                    <Github className="size-4" /> GitHub
+                  </a>
+                ) : null}
+                {identity.linkedinUrl ? (
+                  <a
+                    href={identity.linkedinUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={socialLink}
+                    aria-label="LinkedIn (opens in a new tab)"
+                  >
+                    <Linkedin className="size-4" /> LinkedIn
+                  </a>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Center: Cozy Cat Desk Study Nook illustration blended seamlessly on graph paper */}
+            <div className="flex items-center justify-center lg:col-span-5">
+              <img
+                src="/assets/aistudio/Cozy_Cat_Desk_Study_Nook_53be52e8.png"
+                alt="Cozy illustration of Adrita studying at her desk with a sleeping cat and warm lamp"
+                width={1774}
+                height={887}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="w-full max-w-[300px] select-none object-contain mix-blend-multiply sm:max-w-[340px]"
+              />
+            </div>
+
+            {/* Right: Compact ~184px frosted glassmorphic radial navigation wheel */}
+            <div className="flex justify-center lg:col-span-3 lg:justify-end">
+              <RadialFooterNav />
             </div>
           </div>
 
-          <div className="flex w-full justify-center md:w-auto md:justify-end">
-            <RadialFooterNav />
+          {/* Clean dashed notebook colophon */}
+          <div className="mt-10 flex items-center justify-center border-t border-dashed border-plum/25 pt-6 sm:justify-end">
+            <p className="text-sm text-muted-foreground">
+              © 2026 {identity.name}. All rights reserved.
+            </p>
           </div>
-        </div>
-
-        {/* Clean single-line journal colophon */}
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-border/80 pt-7 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {identity.githubUrl ? (
-              <a
-                href={identity.githubUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={socialLink}
-                aria-label="GitHub (opens in a new tab)"
-              >
-                <Github className="size-4" /> GitHub
-              </a>
-            ) : null}
-            {identity.linkedinUrl ? (
-              <a
-                href={identity.linkedinUrl}
-                target="_blank"
-                rel="noreferrer"
-                className={socialLink}
-                aria-label="LinkedIn (opens in a new tab)"
-              >
-                <Linkedin className="size-4" /> LinkedIn
-              </a>
-            ) : null}
-          </div>
-
-          <p className="text-sm text-muted-foreground">
-            © 2026 {identity.name}. All rights reserved.
-          </p>
         </div>
       </div>
     </footer>
