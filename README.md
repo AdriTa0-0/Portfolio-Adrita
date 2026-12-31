@@ -1,7 +1,5 @@
 # Adrita Guha | Portfolio
-#### Curious. Creative. Always Building.
-
-**Designed and developed by Adrita Guha**
+### Curious. Creative. Always Building
 
 A minimalist, interactive portfolio that brings together my projects, research, experience, achievements and creative work, with a little chess and a curious cat along the way.
 
