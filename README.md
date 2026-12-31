@@ -1,5 +1,5 @@
 # Adrita Guha | Portfolio
-### Curious. Creative. Always Building.
+## Curious. Creative. Always Building.
 
 **Designed and developed by Adrita Guha**
 
@@ -9,7 +9,7 @@ A minimalist, interactive portfolio that brings together my projects, research, 
 
 ---
 
-##  Project Overview
+## 📖 1. Project Overview
 
 A résumé can list what someone has done, but it rarely shows who they are. I wanted a space that does both.
 
@@ -19,30 +19,40 @@ I'm an undergraduate Computer Science student at Asian University for Women (AUW
 
 ## Explore the Portfolio
 
-Sections that you'll find :
+| Section | What you'll find |
+|---|---|
+| **About** | A short introduction, presented as a code snippet |
+| **Experience** | Teaching and student assistant roles, leadership and communities |
+| **Skills & Certificates** | Technical tools and an interactive bookshelf of courses |
+| **Achievements** | Competition results with their certificates |
+| **Projects** | Websites and platforms I have worked on |
+| **Research** | Academic projects in databases and AI security |
+| **Graphic Design** | Posters, logos and illustrations |
+| **Involvement** | Extracurricular activities and volunteering |
+| **Interests** | Chess, travel and creativity |
+| **Contact** | A letter-style form that reaches my inbox |
 
-**About**: 
+---
 
-A short introduction, presented as a code snippet 
-**Experience** 
+## Key Features
 
-Teaching and student assistant roles, leadership and communities 
-#### **Skills & Certificates** Technical tools and an interactive bookshelf of courses 
-#### **Achievements** Competition results with their certificates 
-#### **Projects** Websites and platforms I have worked on 
-#### **Research** Academic projects in databases and AI security 
-#### **Graphic Design** Posters, logos and illustrations 
-#### **Involvement** Extracurricular activities and volunteering 
-#### **Interests** Chess, travel and creativity 
-#### **Contact** A letter-style form that reaches my inbox 
+### Mitzu, the Cat Companion
+An animated cat, named after my own, who walks, climbs, sits and naps around the page.
 
-### Key Features
-**Mitzu, the Cat Companion** : An animated cat, named after my own, who walks, climbs, sits and naps around the page.
-**Playable Chess** : Play against the computer, swap sides, undo a move or start a new game.
-**3D Travel Globe** : Drag and spin a globe with pinned destinations.
-**Interactive Galleries** : Drag or swipe through design work and click any piece to zoom in.
-**Sticky Notes** : A playful wall of to-dos, deadlines and favourite lines.
-**Responsive Design** : Built to work across desktop and mobile screens.
+### Playable Chess
+Play against the computer, swap sides, undo a move or start a new game.
+
+### 3D Travel Globe
+Drag and spin a globe with pinned destinations.
+
+### Interactive Galleries
+Drag or swipe through design work and click any piece to zoom in.
+
+### Sticky Notes
+A playful wall of to-dos, deadlines and favourite lines.
+
+### Responsive Design
+Built to work across desktop and mobile screens.
 
 ---
 
@@ -60,7 +70,6 @@ Teaching and student assistant roles, leadership and communities
 - **XYREN:** A study on detecting backdoor attacks in deep learning models for chest X-ray classification.
 
 ---
-
 ## Technology Stack
 
 | Technology | Purpose |
@@ -111,8 +120,22 @@ RESEND_API_KEY=
 CONTACT_TO_EMAIL=
 CONTACT_FROM_EMAIL=
 ```
+
 ---
-##  Final Note
+
+## Project Structure
+
+```
+src/
+├── components/portfolio/   # Page sections and interactive pieces
+├── content/portfolio.ts    # Text, links and project details
+├── routes/                 # Pages
+└── lib/                    # Contact form and helpers
+public/                     # Images and favicon
+```
+---
+
+## Final Note
 
 This portfolio is a small corner of the internet that grows as I do. Every project here taught me something, and there is always something new to learn, create and explore.
 
