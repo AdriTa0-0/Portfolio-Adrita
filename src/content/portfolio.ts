@@ -272,6 +272,17 @@ export const experience = {
         },
       ],
     },
+    {
+      role: "Research Assistant",
+      organization: "Senior Thesis Research",
+      entries: [
+        {
+          label:
+            "Research topic: “Anthropogenic Traffic Noise Effects on Bird Species Richness and Residents’ Generational Memory of Birdsong: A Case Study from Urban Chattogram, Bangladesh”",
+          period: "2027 - Present",
+        },
+      ],
+    },
   ],
   beyondClassroom: {
     heading: "Beyond the Classroom",
