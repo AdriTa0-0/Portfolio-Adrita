@@ -172,6 +172,100 @@ export function StickyNoteWall() {
           </p>
         </div>
       </Reveal>
+
+      {/* Open space beside "Beyond the Classroom": transparent laptop & steaming coffee */}
+      <Reveal delay={0.42} className="-mt-1 flex justify-center lg:-mt-4">
+        <div className="relative aspect-[3/2] w-full max-w-[26rem] cursor-pointer select-none transition-transform duration-300 ease-out hover:-rotate-2 hover:scale-[1.06] lg:max-w-none">
+          <img
+            src="/assets/aistudio/Pastel_Laptop_Workspace_with_Coffee_Mug_6e9ad2c9.png"
+            alt="Silver laptop displaying a portfolio layout with pastel sticky notes beside a steaming white coffee mug"
+            width={1536}
+            height={1024}
+            loading="lazy"
+            draggable={false}
+            className="block size-full object-contain"
+          />
+
+          {/* Delicate curling coffee steam wisps locked 1:1 to the mug's coffee surface (1536×1024) */}
+          <svg
+            viewBox="0 0 1536 1024"
+            aria-hidden
+            className="pointer-events-none absolute inset-0 size-full overflow-visible motion-reduce:hidden"
+          >
+            <defs>
+              <filter id="coffeeSteamSoft" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="1.6" />
+              </filter>
+              <linearGradient id="coffeeSteamRibbon" x1="0" y1="540" x2="0" y2="265" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#9d93a8" stopOpacity="0" />
+                <stop offset="16%" stopColor="#9d93a8" stopOpacity="0.62" />
+                <stop offset="56%" stopColor="#b1a8bc" stopOpacity="0.48" />
+                <stop offset="86%" stopColor="#cdc6d6" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="#e4dfeb" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id="coffeeSteamHighlight" x1="0" y1="540" x2="0" y2="265" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#fffdf9" stopOpacity="0" />
+                <stop offset="18%" stopColor="#fffdf9" stopOpacity="0.82" />
+                <stop offset="68%" stopColor="#fffdf9" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+
+            <g filter="url(#coffeeSteamSoft)" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              {/* Wisp 1 (graceful left S-curve rising from coffee surface x=338) */}
+              <g
+                className="motion-safe:animate-[coffee-steam-1_4.2s_ease-in-out_infinite]"
+                style={{ transformOrigin: "338px 540px" }}
+              >
+                <path
+                  d="M338 540 C318 492, 358 446, 336 392 C320 354, 344 322, 332 292"
+                  stroke="url(#coffeeSteamRibbon)"
+                  strokeWidth="8.5"
+                />
+                <path
+                  d="M338 540 C318 492, 358 446, 336 392 C320 354, 344 322, 332 292"
+                  stroke="url(#coffeeSteamHighlight)"
+                  strokeWidth="3.2"
+                />
+              </g>
+
+              {/* Wisp 2 (tall center ribbon, staggered negative delay so steam flows immediately) */}
+              <g
+                className="motion-safe:animate-[coffee-steam-2_5.0s_ease-in-out_-1.8s_infinite]"
+                style={{ transformOrigin: "369px 538px" }}
+              >
+                <path
+                  d="M369 538 C392 484, 344 428, 372 368 C392 326, 358 292, 376 254"
+                  stroke="url(#coffeeSteamRibbon)"
+                  strokeWidth="9.5"
+                />
+                <path
+                  d="M369 538 C392 484, 344 428, 372 368 C392 326, 358 292, 376 254"
+                  stroke="url(#coffeeSteamHighlight)"
+                  strokeWidth="3.6"
+                />
+              </g>
+
+              {/* Wisp 3 (delicate right curl inside coffee surface x=400) */}
+              <g
+                className="motion-safe:animate-[coffee-steam-3_5.6s_ease-in-out_-3.4s_infinite]"
+                style={{ transformOrigin: "400px 540px" }}
+              >
+                <path
+                  d="M400 540 C418 498, 380 452, 402 404 C416 372, 394 342, 408 314"
+                  stroke="url(#coffeeSteamRibbon)"
+                  strokeWidth="7.5"
+                />
+                <path
+                  d="M400 540 C418 498, 380 452, 402 404 C416 372, 394 342, 408 314"
+                  stroke="url(#coffeeSteamHighlight)"
+                  strokeWidth="2.8"
+                />
+              </g>
+            </g>
+          </svg>
+        </div>
+      </Reveal>
     </aside>
   );
 }

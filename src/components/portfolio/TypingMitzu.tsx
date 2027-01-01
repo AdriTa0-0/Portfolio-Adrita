@@ -813,13 +813,14 @@ export function TypingMitzu() {
 
         {/* Desk row sitting inside the roomy lavender oval rug: mouse (left) + keyboard (center) + tall lamp (anchored right) */}
         <div className="relative z-20 flex w-full items-end justify-center pr-[66px] sm:pr-[74px]">
-          {/* Simple rounded mouse on a soft pastel pad */}
+          {/* Simple rounded mouse rotated 180° to face Mitzu (matching the cat-facing keyboard) */}
           <div aria-hidden className="relative mb-1.5 mr-3 flex shrink-0 flex-col items-center sm:mr-4">
             <div className="relative flex h-5 w-10 items-center justify-center rounded-full border border-[#e6b9ae] bg-[#f4d4ca] shadow-[0_2.5px_0_#d8a496]">
               <span className="absolute left-1.5 top-1 size-1 rounded-full bg-[#8fb88f]" />
               <div className="relative -mt-2.5 h-6 w-4 rounded-[8px] border border-[#cfc9de] bg-[#faf9fd] shadow-[0_3px_5px_-2px_rgba(22,19,40,0.22)]">
-                <span className="absolute left-1/2 top-1 h-1.5 w-0.5 -translate-x-1/2 rounded-full bg-plum/55" />
-                <span className="absolute inset-x-0 top-3 h-px bg-border" />
+                <span className="absolute inset-x-0 bottom-3 h-px bg-border" />
+                <span className="absolute bottom-0 left-1/2 h-3 w-px -translate-x-1/2 bg-border" />
+                <span className="absolute bottom-1 left-1/2 h-1.5 w-0.5 -translate-x-1/2 rounded-full bg-plum/60" />
               </div>
             </div>
           </div>

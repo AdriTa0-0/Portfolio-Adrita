@@ -313,6 +313,27 @@
   from { stroke-dashoffset: 25; }
   to { stroke-dashoffset: 0; }
 }
+@keyframes coffee-steam-1 {
+  0% { opacity: 0; transform: translate3d(0px, 0px, 0) scaleY(0.78); }
+  20% { opacity: 0.9; }
+  55% { opacity: 0.78; transform: translate3d(-10px, -42px, 0) scaleY(1.04); }
+  84% { opacity: 0.34; }
+  100% { opacity: 0; transform: translate3d(6px, -88px, 0) scaleY(1.16); }
+}
+@keyframes coffee-steam-2 {
+  0% { opacity: 0; transform: translate3d(0px, 0px, 0) scaleY(0.8); }
+  24% { opacity: 0.95; }
+  58% { opacity: 0.82; transform: translate3d(10px, -48px, 0) scaleY(1.06); }
+  86% { opacity: 0.3; }
+  100% { opacity: 0; transform: translate3d(-8px, -100px, 0) scaleY(1.18); }
+}
+@keyframes coffee-steam-3 {
+  0% { opacity: 0; transform: translate3d(0px, 0px, 0) scaleY(0.76); }
+  22% { opacity: 0.84; }
+  54% { opacity: 0.72; transform: translate3d(8px, -36px, 0) scaleY(1.03); }
+  85% { opacity: 0.26; }
+  100% { opacity: 0; transform: translate3d(-6px, -78px, 0) scaleY(1.14); }
+}
 
 @utility letter-rise {
   display: inline-block;
